@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.8 - 2026-12-14
+
+- A4 portrait contract-style reports with 25 mm horizontal margins, 10.5 pt typography, consistent heading hierarchy and numbered pages.
+- DOCX table widths normalized to exactly 160 mm/9072 twips; proportional columns, fixed grid, repeatable header rows, shaded alternate rows, numeric alignment and narrow-cell image scaling.
+- PDF print layout forces every table inside the A4 printable area, wraps long text and uses compact typography for wider tables.
+- Preserve Czech nonbreaking spaces and fix one-letter prepositions, dates, currency and common units.
+- Add an eight-column, multi-page regression fixture with long Czech contract text, merged cells and an SVG chart.
+- Prevent PDF overflow and overlapping graphics by removing web-only fixed widths and heights before pagination; handle wrapped text inside merged cells.
+- Retain the full-answer and embedded-media fixes from v0.3.7.
+
+
 ## 0.3.7 - 2026-12-14
 
 - Capture all assistant message fragments within the same response, fixing truncated exports that contained only a status/progress line.

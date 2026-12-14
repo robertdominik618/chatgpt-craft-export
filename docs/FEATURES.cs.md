@@ -192,3 +192,8 @@ Přímé otevírání desktopových aplikací je aktuálně zaměřené na macOS
 ## 10. Autor projektu
 
 Craft Export pro ChatGPT vytvořil **[robertdominik618](https://github.com/robertdominik618)**.
+
+
+## Sazba dokumentů od verze 0.3.8
+
+Export WordCraft a PdfCraft používá stránku A4 se sazebním zrcadlem šířky 160 mm, přehledné formátování nadpisů a odstavců a číslování stran. Sloupce tabulek se poměrně přepočítávají tak, aby nepřesáhly okraje stránky; dlouhé texty se zalamují. U rozsáhlých tabulek se pro čitelnost zmenšuje písmo. Zobrazené obrázky, SVG diagramy a grafy se převádějí do vložených obrázků a uchovávají v exportu. DOCX ponechává text a tabulky editovatelné.

@@ -243,10 +243,17 @@
 
   function normalizeText(value) {
     return String(value ?? "")
-      .replace(/\u00a0/g, " ")
       .replace(/[ \t]+\n/g, "\n")
       .replace(/\n{3,}/g, "\n\n")
       .trim();
+  }
+
+  function formatCzechSpacing(input) {
+    return String(input ?? "")
+      .replace(/(^|[\s([{„])([KkSsVvZzOoUuAaIi]) (?=[\p{L}\d])/gu, "$1$2\u00a0")
+      .replace(/\b(\d{1,2})\. (\d{1,2})\. (\d{4})\b/g, "$1.\u00a0$2.\u00a0$3")
+      .replace(/(\d) (?=\d{3}(?:\D|$))/g, "$1\u00a0")
+      .replace(/(\d) (Kč|EUR|USD|kg|km|cm|mm|m²|kWh|%|°C)(?=\s|$|[,.;:)}\]])/gu, "$1\u00a0$2");
   }
 
   function textRun(text, options = {}) {
@@ -254,11 +261,12 @@
     const props = [];
     if (options.bold) props.push("<w:b/>");
     if (options.italic) props.push("<w:i/>");
+    if (options.sizeHalfPoints) props.push('<w:sz w:val="'+Math.max(12,Math.round(options.sizeHalfPoints))+'"/>');
     if (options.code) {
       props.push('<w:rFonts w:ascii="Menlo" w:hAnsi="Menlo"/>');
       props.push('<w:shd w:val="clear" w:color="auto" w:fill="F3F4F6"/>');
     }
-    return `<w:r>${props.length ? `<w:rPr>${props.join("")}</w:rPr>` : ""}<w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r>`;
+    return `<w:r>${props.length ? `<w:rPr>${props.join("")}</w:rPr>` : ""}<w:t xml:space="preserve">${escapeXml(options.code ? text : formatCzechSpacing(text))}</w:t></w:r>`;
   }
 
   function inlineRuns(node, inherited = {}) {
@@ -289,12 +297,13 @@
   }
 
   let activeDocMedia = new Map();
+  let activeCellImageWidthPx = null;
 
   function drawingRun(node) {
     const id = Number(node.getAttribute("data-craft-image-id") || 0);
     const media = activeDocMedia.get(id);
     if (!media) return textRun(node.getAttribute("alt") || "[obrázek]");
-    const ratio = Math.min(1, 520 / media.width);
+    const ratio = Math.min(1, Math.min(520,activeCellImageWidthPx || 520) / media.width);
     const cx = Math.round(media.width * ratio * 9525);
     const cy = Math.round(media.height * ratio * 9525);
     const alt = escapeXml(node.getAttribute("alt") || "Obrázek");
@@ -311,7 +320,10 @@
   function paragraphXml(node, style = null, prefix = "") {
     const runs = prefix ? textRun(prefix, { bold: true }) + inlineRuns(node) : inlineRuns(node);
     const pPr = [];
-    if (style) pPr.push(`<w:pStyle w:val="${style}"/>`);
+    if (style) {
+      pPr.push(`<w:pStyle w:val="${style}"/>`);
+      pPr.push("<w:keepNext/><w:keepLines/>");
+    }
     return `<w:p>${pPr.length ? `<w:pPr>${pPr.join("")}</w:pPr>` : ""}${runs || textRun(" ")}</w:p>`;
   }
 
@@ -324,21 +336,79 @@
       .join("");
   }
 
+  // A4 portrait: 210 mm width with 25 mm margins gives a 160 mm/9072 twip text area.
+  function tableRows(table) {
+    return Array.from(table.querySelectorAll("tr")).filter(r => r.closest("table") === table);
+  }
+
+  function tableColumnCount(rows) {
+    return Math.max(1, ...rows.map(row =>
+      Array.from(row.children).filter(el => /^(TD|TH)$/.test(el.tagName))
+        .reduce((acc, cell) => acc + Math.max(1, Number(cell.getAttribute("colspan") || 1)), 0)
+    ));
+  }
+
+  function tableColumnWidths(rows, count, target=9072) {
+    const weights=Array(count).fill(1);
+    for (const row of rows.slice(0,5)) {
+      let col=0;
+      for (const cell of Array.from(row.children).filter(el=>/^(TD|TH)$/.test(el.tagName))) {
+        const span=Math.max(1,Number(cell.getAttribute("colspan")||1));
+        const value=(cell.textContent||"").trim();
+        const numeric=/^[\d\s.,\u00a0−+%€$Kč]+$/u.test(value);
+        const estimate=numeric?0.9:Math.min(2.6,Math.max(0.85,Math.sqrt(value.length+1)/4.3));
+        const rawWidth=parseFloat(cell.style.width);
+        const suggested=Number.isFinite(rawWidth)&&rawWidth>10
+          ?Math.min(3.2,Math.max(0.75,rawWidth/(115*span)))
+          :estimate;
+        for(let k=col;k<Math.min(col+span,count);k++) weights[k]=Math.max(weights[k],suggested);
+        col+=span;
+      }
+    }
+    const total=weights.reduce((a,b)=>a+b,0);
+    const widths=weights.map(w=>Math.max(1,Math.floor(target*w/total)));
+    widths[widths.length-1]+=target-widths.reduce((a,b)=>a+b,0);
+    return widths;
+  }
+
   function tableXml(table) {
-    const rows = Array.from(table.querySelectorAll(":scope > thead > tr, :scope > tbody > tr, :scope > tr"));
+    const rows=tableRows(table);
     if (!rows.length) return paragraphXml(table);
-    const body = rows.map((row) => {
-      const cells = Array.from(row.children).filter((el) => /^(TD|TH)$/.test(el.tagName));
-      const cellXml = cells.map((cell) => {
-        const isHeader = cell.tagName === "TH";
-        const content = inlineRuns(cell, { bold: isHeader }) || textRun(" ");
-        const span = Math.max(1,Number(cell.getAttribute("colspan")||1));
-        const cellProperties = '<w:tcW w:w="2400" w:type="dxa"/>' + (span>1 ? '<w:gridSpan w:val="' + span + '"/>' : '');
-        return '<w:tc><w:tcPr>' + cellProperties + '</w:tcPr><w:p>' + content + '</w:p></w:tc>';
+    const n=tableColumnCount(rows);
+    const widths=tableColumnWidths(rows,n);
+    const fontSize=n>=9?14:n>=7?15:n>=5?17:19;
+    const margin=n>=7?55:85;
+    const edges=(side,width)=>'<w:'+side+' w:w="'+width+'" w:type="dxa"/>';
+    const grid=widths.map(width=>'<w:gridCol w:w="'+width+'"/>').join("");
+    const border=(side,color,size=4)=>'<w:'+side+' w:val="single" w:sz="'+size+'" w:color="'+color+'"/>';
+    const borderXml='<w:tblBorders>'+["top","left","bottom","right"].map(x=>border(x,"CBD5DF")).join("")+border("insideH","DFE4E9",3)+border("insideV","DFE4E9",3)+'</w:tblBorders>';
+    const tblPr='<w:tblW w:w="9072" w:type="dxa"/><w:tblInd w:w="0" w:type="dxa"/><w:tblLayout w:type="fixed"/>'+
+      '<w:tblCellMar>'+edges("top",65)+edges("bottom",65)+edges("left",margin)+edges("right",margin)+'</w:tblCellMar>'+borderXml;
+    const body=rows.map((row,rowIndex)=>{
+      const isHeaderRow=Boolean(row.closest("thead"))||(rowIndex===0 && rows.length>1);
+      let col=0;
+      const rendered=Array.from(row.children).filter(el=>/^(TD|TH)$/.test(el.tagName)).map(cell=>{
+        const span=Math.max(1,Math.min(n-col,Number(cell.getAttribute("colspan")||1)));
+        const width=widths.slice(col,col+span).reduce((a,b)=>a+b,0);
+        col+=span;
+        const isHeader=isHeaderRow||cell.tagName==="TH";
+        const numeric=/^[\s\d.,\u00a0−+%€$Kč]+$/u.test((cell.textContent||"").trim());
+        const bg=isHeader?"E8EEF4":rowIndex%2===0?"FFFFFF":"F7F9FB";
+        const tcPr='<w:tcW w:w="'+width+'" w:type="dxa"/>'+
+          (span>1?'<w:gridSpan w:val="'+span+'"/>':"")+
+          '<w:shd w:val="clear" w:color="auto" w:fill="'+bg+'"/><w:vAlign w:val="center"/>';
+        const old=activeCellImageWidthPx;
+        activeCellImageWidthPx=Math.max(24,(width-2*margin)*96/1440);
+        const content=inlineRuns(cell,{bold:isHeader,sizeHalfPoints:fontSize})||textRun(" ",{sizeHalfPoints:fontSize});
+        activeCellImageWidthPx=old;
+        const pPr='<w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>'+
+          (numeric&&!isHeader?'<w:jc w:val="right"/>':"")+'</w:pPr>';
+        return '<w:tc><w:tcPr>'+tcPr+'</w:tcPr><w:p>'+pPr+content+'</w:p></w:tc>';
       }).join("");
-      return `<w:tr>${cellXml}</w:tr>`;
+      const trPr='<w:trPr><w:cantSplit/>'+(isHeaderRow?'<w:tblHeader w:val="true"/>':"")+'</w:trPr>';
+      return '<w:tr>'+trPr+rendered+'</w:tr>';
     }).join("");
-    return `<w:tbl><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="4" w:color="D1D5DB"/><w:left w:val="single" w:sz="4" w:color="D1D5DB"/><w:bottom w:val="single" w:sz="4" w:color="D1D5DB"/><w:right w:val="single" w:sz="4" w:color="D1D5DB"/><w:insideH w:val="single" w:sz="4" w:color="E5E7EB"/><w:insideV w:val="single" w:sz="4" w:color="E5E7EB"/></w:tblBorders></w:tblPr><w:tblGrid/>${body}</w:tbl>`;
+    return '<w:tbl><w:tblPr>'+tblPr+'</w:tblPr><w:tblGrid>'+grid+'</w:tblGrid>'+body+'</w:tbl>';
   }
 
   function blockXml(root) {
@@ -530,8 +600,9 @@
   <w:body>
     ${body}
     <w:sectPr>
+      <w:footerReference w:type="default" r:id="rIdFooter"/>
       <w:pgSz w:w="11906" w:h="16838"/>
-      <w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/>
+      <w:pgMar w:top="1417" w:right="1417" w:bottom="1276" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/>
     </w:sectPr>
   </w:body>
 </w:document>`;
@@ -540,23 +611,25 @@
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
     <w:name w:val="Normal"/>
-    <w:rPr><w:rFonts w:ascii="Aptos" w:hAnsi="Aptos"/><w:sz w:val="22"/></w:rPr>
-    <w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/></w:pPr>
+    <w:rPr><w:rFonts w:ascii="Aptos" w:hAnsi="Aptos" w:cs="Aptos"/><w:sz w:val="21"/><w:color w:val="26323D"/></w:rPr>
+    <w:pPr><w:jc w:val="both"/><w:widowControl/><w:spacing w:after="135" w:line="280" w:lineRule="auto"/></w:pPr>
   </w:style>
   <w:style w:type="paragraph" w:styleId="Heading1">
     <w:name w:val="heading 1"/><w:basedOn w:val="Normal"/>
-    <w:rPr><w:b/><w:sz w:val="34"/></w:rPr><w:pPr><w:spacing w:before="260" w:after="140"/></w:pPr>
+    <w:rPr><w:b/><w:color w:val="203854"/><w:sz w:val="32"/></w:rPr>
+    <w:pPr><w:keepNext/><w:keepLines/><w:jc w:val="left"/><w:spacing w:before="280" w:after="125"/></w:pPr>
   </w:style>
   <w:style w:type="paragraph" w:styleId="Heading2">
     <w:name w:val="heading 2"/><w:basedOn w:val="Normal"/>
-    <w:rPr><w:b/><w:sz w:val="28"/></w:rPr><w:pPr><w:spacing w:before="220" w:after="120"/></w:pPr>
+    <w:rPr><w:b/><w:color w:val="203854"/><w:sz w:val="27"/></w:rPr>
+    <w:pPr><w:keepNext/><w:keepLines/><w:jc w:val="left"/><w:spacing w:before="230" w:after="110"/></w:pPr>
   </w:style>
   <w:style w:type="paragraph" w:styleId="Heading3">
     <w:name w:val="heading 3"/><w:basedOn w:val="Normal"/>
-    <w:rPr><w:b/><w:sz w:val="24"/></w:rPr><w:pPr><w:spacing w:before="180" w:after="100"/></w:pPr>
+    <w:rPr><w:b/><w:color w:val="203854"/><w:sz w:val="23"/></w:rPr>
+    <w:pPr><w:keepNext/><w:keepLines/><w:jc w:val="left"/><w:spacing w:before="180" w:after="95"/></w:pPr>
   </w:style>
 </w:styles>`;
-
     const entries = [
       {
         name: "[Content_Types].xml",
@@ -569,6 +642,7 @@
   <Default Extension="jpg" ContentType="image/jpeg"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
   <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+  <Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>
   <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
   <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
 </Types>`
@@ -591,10 +665,19 @@
         data: stylesXml
       },
       {
+        name: "word/footer1.xml",
+        data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+          '<w:p><w:pPr><w:jc w:val="center"/></w:pPr>' +
+          '<w:r><w:rPr><w:color w:val="708090"/><w:sz w:val="17"/></w:rPr><w:t>Strana </w:t></w:r>' +
+          '<w:fldSimple w:instr="PAGE"/></w:p></w:ftr>'
+      },
+      {
         name: "word/_rels/document.xml.rels",
         data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  <Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>
   ${media.map(item => '<Relationship Id="rIdImage' + item.id + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image' + item.id + '.' + (item.data.startsWith("data:image/jpeg") ? "jpeg" : "png") + '"/>').join("")}
 </Relationships>`
       },
@@ -753,8 +836,37 @@
     });
   }
 
+  function normalizePrintLayout(root) {
+    // The source is a wide on-screen React layout. Its inline computed widths
+    // are not suitable for a 160 mm A4 print column.
+    const blocks="article,main,section,div,p,h1,h2,h3,h4,h5,h6,blockquote,table,thead,tbody,tfoot,tr,th,td,ul,ol,li,figure";
+    for (const el of root.querySelectorAll(blocks)) {
+      el.style.removeProperty("width");
+      el.style.removeProperty("min-width");
+      el.style.removeProperty("max-width");
+      el.style.removeProperty("height");
+      el.style.removeProperty("min-height");
+      el.style.removeProperty("max-height");
+      if (el.matches("table,thead,tbody,tfoot,tr,th,td")) {
+        el.style.removeProperty("white-space");
+        el.removeAttribute("width");
+      }
+    }
+    for (const child of root.querySelectorAll("table th *, table td *")) {
+      child.style.removeProperty("white-space");
+      child.style.removeProperty("min-width");
+      child.style.removeProperty("max-width");
+    }
+    for (const child of root.children) {
+      child.style.setProperty("width","100%");
+      child.style.setProperty("min-width","0");
+      child.style.setProperty("max-width","100%");
+    }
+  }
+
   async function openPdfPrintView(message) {
     const {root: clean, warnings} = await richSnapshot(message);
+    normalizePrintLayout(clean);
     if(warnings.length){
       console.warn("[Craft Export] PDF image warnings",warnings);
       alert("Upozornění: některé obrázky nebo grafy nelze převést úplně. Podrobnosti jsou v konzoli.");
@@ -763,41 +875,127 @@
       img.removeAttribute("srcset");
       img.removeAttribute("loading");
     });
+    for (const table of clean.querySelectorAll("table")) {
+      const rows = tableRows(table);
+      const n = tableColumnCount(rows);
+      if (n >= 7) table.classList.add("craft-wide-table");
+      if (n >= 10) table.classList.add("craft-extra-wide-table");
+      // Use the same proportional columns as the document's 160 mm grid.
+      const widths = tableColumnWidths(rows,n);
+      table.querySelector(":scope > colgroup")?.remove();
+      const columns = document.createElement("colgroup");
+      for (const width of widths) {
+        const col = document.createElement("col");
+        col.style.setProperty("width",(width/9072*100).toFixed(4)+"%");
+        columns.appendChild(col);
+      }
+      table.insertBefore(columns,table.firstChild);
+      for (const cell of table.querySelectorAll("td")) {
+        if (/^[\s\d.,\u00a0−+%€$Kč]+$/u.test((cell.textContent||"").trim())) {
+          cell.classList.add("craft-number-cell");
+        }
+      }
+    }
     const title = titleFromMessage(message);
 
     const style = `
       :root { color-scheme: light; }
-      * { box-sizing: border-box; }
+      @page {
+        size: A4 portrait;
+        margin: 25mm 25mm 22.5mm 25mm;
+        @bottom-center {
+          content: "Strana " counter(page);
+          font: 8pt Arial, sans-serif;
+          color: #64748b;
+        }
+      }
+      html { font-family: Aptos, Arial, "Helvetica Neue", sans-serif; }
+      *,*::before,*::after { box-sizing: border-box; }
       body {
         margin: 0;
         background: #fff;
-        color: #111827;
-        font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #26323d;
+        font: 10.5pt/1.42 Aptos, Arial, sans-serif;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
       }
-      main { max-width: 820px; margin: 0 auto; padding: 48px 56px 72px; }
-      h1,h2,h3,h4 { line-height: 1.2; margin: 1.35em 0 .55em; }
-      p,ul,ol,pre,blockquote,table { margin: 0 0 1em; }
-      pre { padding: 14px 16px; overflow-wrap: anywhere; white-space: pre-wrap; background: #f3f4f6; border-radius: 10px; }
-      code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #f3f4f6; padding: .08em .28em; border-radius: 4px; }
-      pre code { padding: 0; }
-      blockquote { margin-left: 0; padding-left: 16px; border-left: 3px solid #d1d5db; color: #4b5563; }
-      table { width: 100%; border-collapse: collapse; }
-      th,td { border: 1px solid #d1d5db; padding: 8px 10px; vertical-align: top; }
-      img,svg,canvas { max-width: 100%; height: auto; }
-      tr,figure,img,svg { break-inside: avoid; page-break-inside: avoid; }
-      td,th { overflow-wrap: anywhere; }
-      .craft-export-document { max-width: 100%; }
-      @media print { .craft-export-document { width: auto!important; max-width: 100%!important; } }
-      a { color: inherit; text-decoration: underline; }
-      .craft-print-meta { margin-bottom: 28px; padding-bottom: 16px; border-bottom: 1px solid #e5e7eb; color: #6b7280; font-size: 12px; }
-      @page { size: A4; margin: 18mm; }
+      main { width: 100%; max-width: 100%; margin: 0; padding: 0; }
+      .craft-export-document { width: 100% !important; min-width: 0 !important; max-width: 100% !important; }
+      .craft-export-document > * { width: 100% !important; min-width: 0 !important; max-width: 100% !important; }
+      .craft-export-document :is(article,main,section,div,p,blockquote,table,figure) {
+        max-width: 100% !important; min-width: 0 !important;
+      }
+      h1,h2,h3,h4 { color: #203854 !important; font-family: Aptos, Arial, sans-serif !important;
+        font-weight: 700 !important; text-align: left !important; break-after: avoid-page; page-break-after: avoid; }
+      h1 { font-size: 16pt !important; line-height: 1.2 !important; margin: 0 0 9pt !important; }
+      h2 { font-size: 13.5pt !important; line-height: 1.25 !important; margin: 15pt 0 6pt !important; }
+      h3 { font-size: 11.5pt !important; line-height: 1.25 !important; margin: 12pt 0 4pt !important; }
+      h4 { font-size: 10.5pt !important; margin: 9pt 0 4pt !important; }
+      p { text-align: justify; margin: 0 0 7pt; widows: 2; orphans: 2; hyphens: auto; }
+      ol,ul { margin: 3pt 0 9pt; padding-left: 6mm; }
+      li { margin-bottom: 3pt; }
+      b,strong { font-weight: 700; }
+      blockquote { margin: 7pt 0; padding: 4pt 10pt; border-left: 2.5pt solid #9cadbd;
+        background: #f7f9fb; color: #394b5a; break-inside: avoid-page; }
+      pre { padding: 9pt; white-space: pre-wrap !important; overflow-wrap: anywhere !important;
+        background: #f3f5f7; border-radius: 2mm; font-size: 8.5pt; }
+      code { font-family: Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+      .craft-export-document :is(article,main,section,div,p,table,thead,tbody,tfoot,tr,th,td,figure) {
+        height: auto !important; min-height: 0 !important; max-height: none !important;
+      }
+      table, .craft-export-document table {
+        display: table !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        table-layout: fixed !important;
+        border-collapse: collapse !important;
+        margin: 6pt 0 11pt !important;
+        font-size: 9pt !important;
+        line-height: 1.25 !important;
+      }
+      table thead { display: table-header-group !important; }
+      table tbody { display: table-row-group !important; }
+      table tr { display: table-row !important; break-inside: avoid; page-break-inside: avoid; }
+      table th, table td, .craft-export-document table th, .craft-export-document table td {
+        display: table-cell !important;
+        max-width: none !important;
+        min-width: 0 !important;
+        width: auto !important;
+        box-sizing: border-box !important;
+        border: .5pt solid #d3dae2 !important;
+        padding: 4pt 5pt !important;
+        vertical-align: middle !important;
+        text-align: left;
+        white-space: normal !important;
+        overflow-wrap: anywhere !important;
+        word-wrap: break-word !important;
+        word-break: normal !important;
+        hyphens: auto !important;
+      }
+      .craft-export-document table th *, .craft-export-document table td * {
+        white-space: normal !important; overflow-wrap: anywhere !important;
+        word-break: normal !important; min-width: 0 !important; max-width: 100% !important;
+      }
+      table th { background: #e8eef4 !important; font-weight: 700 !important; color: #203854 !important; }
+      table td.craft-number-cell { text-align: right !important; }
+      table tbody tr:nth-child(even) td { background: #f7f9fb !important; }
+      table.craft-wide-table { font-size: 7.8pt !important; }
+      table.craft-wide-table td, table.craft-wide-table th { padding: 3pt !important; }
+      table.craft-extra-wide-table { font-size: 7pt !important; }
+      table.craft-extra-wide-table td, table.craft-extra-wide-table th { padding: 2pt !important; }
+      img, svg, canvas { display: block; max-width: 100% !important; height: auto !important; object-fit: contain; }
+      figure, svg, img { break-inside: avoid-page; page-break-inside: avoid; }
+      a { color: #244b70; text-decoration: underline; overflow-wrap: anywhere; }
+      .craft-print-meta { text-align: left; font-size: 8pt; color: #708090;
+        padding-bottom: 6pt; margin-bottom: 13pt; border-bottom: .5pt solid #ced8e2; }
       @media print {
-        main { max-width: none; padding: 0; }
-        .craft-print-meta { color: #555; }
+        .craft-export-document, .craft-export-document > * { max-width: 100% !important; }
+        .craft-export-document table { max-width: 100% !important; }
       }
-    `;
+`;
 
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeXml(title)}</title><style>${style}</style></head><body><main><div class="craft-print-meta">Exported from ChatGPT with Craft Export for ChatGPT</div>${clean.innerHTML}</main></body></html>`;
+    const html = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>${escapeXml(title)}</title><style>${style}</style></head><body><main>${clean.innerHTML}</main></body></html>`;
 
     sendPdfToNativeBridge(title, html)
       .then((response) => {
