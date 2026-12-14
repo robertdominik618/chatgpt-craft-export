@@ -1141,6 +1141,14 @@
     return results;
   }
 
+  async function runQuickExport(message, kind) {
+    const defaults = Advanced?.normalizeOptions(await Advanced.loadOptions()) || {};
+    return runAdvancedExport(message, {
+      ...defaults, format: kind, scope: "final",
+      selectedIds: [], includeArchive: false
+    });
+  }
+
   async function runAdvancedExport(message, options = {}) {
     const settings=Advanced?.normalizeOptions(options) || options;
     const data=await prepareAdvancedExport(message,settings);
@@ -1419,7 +1427,7 @@
 
     const wordButton = makeButton("word", labels.word, labels.wordTooltip, () => {
       try {
-        void runAdvancedExport(message,{...Advanced?.DEFAULTS,format:"word"}).catch(error => {
+        void runQuickExport(message,"word").catch(error => {
           console.error("[Craft Export] DOCX export failed",error);
           alert("DOCX export failed: " + String(error?.message||error));
         });
@@ -1431,7 +1439,7 @@
 
     const pdfButton = makeButton("pdf", labels.pdf, labels.pdfTooltip, () => {
       try {
-        void runAdvancedExport(message,{...Advanced?.DEFAULTS,format:"pdf"}).catch(error => {
+        void runQuickExport(message,"pdf").catch(error => {
           console.error("[Craft Export] PDF export failed",error);
           alert("PDF export failed: " + String(error?.message||error));
         });
@@ -1443,7 +1451,7 @@
 
     const bothButton=makeButton("both","DOCX + PDF",
       "Vytvořit oba dokumenty ze stejného obsahu.",()=> {
-        void runAdvancedExport(message,{...Advanced?.DEFAULTS,format:"both"})
+        void runQuickExport(message,"both")
           .catch(error=>alert("Export obou formátů: "+String(error?.message||error)));
       });
     const optionsButton=makeButton("options","Nastavení exportu",

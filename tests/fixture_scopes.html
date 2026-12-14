@@ -1,0 +1,27 @@
+<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>ART multianswer QA</title></head>
+<body>
+<article data-talvt-turn-state="complete">
+ <div data-message-id="p-1" data-markdown-text-style="assistant-message"><p>STATUS_ONE: waiting</p></div>
+ <div data-message-id="f-1" data-markdown-text-style="assistant-message"><h2>Finální zpráva první</h2><p>Výsledky v první odpovědi.</p></div>
+ <div class="turn-action-controls"></div>
+</article>
+<article data-talvt-turn-state="complete">
+ <div data-message-id="p-2" data-markdown-text-style="assistant-message"><p>STATUS_TWO: waiting</p></div>
+ <div data-message-id="f-2" data-markdown-text-style="assistant-message"><h2>Finální zpráva druhá</h2><p>Výsledky v druhé odpovědi.</p></div>
+ <div class="turn-action-controls"></div>
+</article>
+<pre id="result">PENDING</pre>
+<script src="../src/advanced.js"></script>
+<script>
+const api=window.CraftExportAdvanced;
+const list=api.listAvailableAnswers();
+const all=api.sourcesFor(null,{scope:"loaded"},()=>[]);
+const selected=api.sourcesFor(null,{scope:"selected",selectedIds:[list[1].key]},()=>[]);
+document.getElementById("result").textContent="SCOPE_RESULT="+JSON.stringify({
+  count:list.length,
+  selectedCount:selected.length,
+  allCount:all.length,
+  selectedText:selected.map(el=>el.textContent).join(" "),
+  allText:all.map(el=>el.textContent).join(" ")
+});
+</script></body></html>
