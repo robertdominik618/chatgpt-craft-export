@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="cs"><head><meta charset="utf-8"><title>Craft Export A4 layout QA</title><style>
+body{font-family:Arial}.turn-action-controls{display:flex;gap:8px}article{width:1250px;}
+#wide-contract td,#wide-contract th {white-space:nowrap;min-width:145px;padding:12px}
+</style><script>
+window.chrome=window.chrome||{};
+chrome.i18n={getMessage:k=>k};
+chrome.runtime={id:"regression",getURL:()=> "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==",
+sendMessage:(payload,cb)=>{
+ if(payload.type==="craft-export-word"){window.__docxBase64=payload.base64; const data=atob(payload.base64);window.wordResult={length:data.length,hasWide:data.includes("SOU"),images:(data.match(/word\/media\/image/g)||[]).length};}
+ if(payload.type==="craft-export-pdf"){window.__pdfBase64=btoa(unescape(encodeURIComponent(payload.html)));window.pdfResult={hasWide:payload.html.includes("SOUČET A VYHODNOCENÍ"),hasRules:payload.html.includes("table-layout: fixed"),hasCssPages:payload.html.includes("A4 portrait")};}
+ cb({ok:true,openedInWordCraft:true,openedInPdfCraft:true});
+}};
+</script></head><body>
+<article data-talvt-turn-state="complete">
+<div data-markdown-text-style="assistant-message"><h1>NÁJEMNÍ SMLOUVA A SOUHRNNÁ ZPRÁVA</h1><p>V Praze dne 14. 12. 2026 byla uzavřena smlouva a připraven přehled ve výši 1 000 000 Kč.</p></div>
+<div data-markdown-text-style="assistant-message">
+<h2>1. Předmět a výsledky analýzy</h2><p>V souladu se smlouvou se zpracovává rozpis. Všechny položky se musí vejít na jednu šířku listu. Předložení dokumentu pro český úřední tisk.</p>
+<table id="contract-summary"><thead><tr><th>Údaj</th><th>Hodnota</th><th>Poznámka</th></tr></thead><tbody><tr><td>Nájemné</td><td>18 000 Kč</td><td>Bez energií</td></tr><tr><td>Jistota</td><td>36 000 Kč</td><td>2 měsíční nájemné</td></tr><tr><td>Termín</td><td>14. 12. 2026</td><td>Dle smlouvy</td></tr></tbody></table>
+<h2>2. Srovnávací tabulka s osmi sloupci</h2>
+<table id="wide-contract" style="min-width:1200px;width:1800px;"><thead><tr><th>Položka</th><th>Popis opatření a technické specifikace</th><th>Množství</th><th>Cena za jednotku</th><th>Cena bez DPH</th><th>Sazba DPH</th><th>Cena včetně DPH</th><th>Poznámky k realizaci</th></tr></thead><tbody><tr><td>Položka 1</td><td>Rozsáhlý popis smluvního ujednání týkajícího se opravy, údržby a pravidelného vyúčtování služeb v domě.</td><td>1 ks</td><td>1 320 Kč</td><td>1 250 Kč</td><td>21 %</td><td>1 512 Kč</td><td>Zodpovědná osoba předloží doklad. Datum: 14. 12. 2026.</td></tr>
+<tr><td>Položka 2</td><td>Rozsáhlý popis smluvního ujednání týkajícího se opravy, údržby a pravidelného vyúčtování služeb v domě.</td><td>2 ks</td><td>1 390 Kč</td><td>2 500 Kč</td><td>21 %</td><td>3 024 Kč</td><td>Zodpovědná osoba předloží doklad. Datum: 14. 12. 2026.</td></tr>
+<tr><td>Položka 3</td><td>Rozsáhlý popis smluvního ujednání týkajícího se opravy, údržby a pravidelného vyúčtování služeb v domě.</td><td>3 ks</td><td>1 460 Kč</td><td>3 750 Kč</td><td>21 %</td><td>4 536 Kč</td><td>Zodpovědná osoba předloží doklad. Datum: 14. 12. 2026.</td></tr>
+<tr><td>Položka 4</td><td>Rozsáhlý popis smluvního ujednání týkajícího se opravy, údržby a pravidelného vyúčtování služeb v domě.</td><td>4 ks</td><td>1 530 Kč</td><td>5 000 Kč</td><td>21 %</td><td>6 048 Kč</td><td>Zodpovědná osoba předloží doklad. Datum: 14. 12. 2026.</td></tr>
+<tr><td>Položka 5</td><td>Rozsáhlý popis smluvního ujednání týkajícího se opravy, údržby a pravidelného vyúčtování služeb v domě.</td><td>5 ks</td><td>1 600 Kč</td><td>6 250 Kč</td><td>21 %</td><td>7 560 Kč</td><td>Zodpovědná osoba předloží doklad. Datum: 14. 12. 2026.</td></tr>
+<tr><td>Položka 6</td><td>Rozsáhlý popis smluvního ujednání týkajícího se opravy, údržby a pravidelného vyúčtování služeb v domě.</td><td>6 ks</td><td>1 670 Kč</td><td>7 500 Kč</td><td>21 %</td><td>9 072 Kč</td><td>Zodpovědná osoba předloží doklad. Datum: 14. 12. 2026.</td></tr>
+<tr><td>Položka 7</td><td>Rozsáhlý popis smluvního ujednání týkajícího se opravy, údržby a pravidelného vyúčtování služeb v domě.</td><td>7 ks</td><td>1 740 Kč</td><td>8 750 Kč</td><td>21 %</td><td>10 584 Kč</td><td>Zodpovědná osoba předloží doklad. Datum: 14. 12. 2026.</td></tr>
+<tr><td>Položka 8</td><td>Rozsáhlý popis smluvního ujednání týkajícího se opravy, údržby a pravidelného vyúčtování služeb v domě.</td><td>8 ks</td><td>1 810 Kč</td><td>10 000 Kč</td><td>21 %</td><td>12 096 Kč</td><td>Zodpovědná osoba předloží doklad. Datum: 14. 12. 2026.</td></tr>
+<tr><td>Položka 9</td><td>Rozsáhlý popis smluvního ujednání týkajícího se opravy, údržby a pravidelného vyúčtování služeb v domě.</td><td>9 ks</td><td>1 880 Kč</td><td>11 250 Kč</td><td>21 %</td><td>13 608 Kč</td><td>Zodpovědná osoba předloží doklad. Datum: 14. 12. 2026.</td></tr>
+<tr><td>Položka 10</td><td>Rozsáhlý popis smluvního ujednání týkajícího se opravy, údržby a pravidelného vyúčtování služeb v domě.</td><td>10 ks</td><td>1 950 Kč</td><td>12 500 Kč</td><td>21 %</td><td>15 120 Kč</td><td>Zodpovědná osoba předloží doklad. Datum: 14. 12. 2026.</td></tr>
+<tr><td>Položka 11</td><td>Rozsáhlý popis smluvního ujednání týkajícího se opravy, údržby a pravidelného vyúčtování služeb v domě.</td><td>11 ks</td><td>2 020 Kč</td><td>13 750 Kč</td><td>21 %</td><td>16 632 Kč</td><td>Zodpovědná osoba předloží doklad. Datum: 14. 12. 2026.</td></tr>
+<tr><td>Položka 12</td><td>Rozsáhlý popis smluvního ujednání týkajícího se opravy, údržby a pravidelného vyúčtování služeb v domě.</td><td>12 ks</td><td>2 090 Kč</td><td>15 000 Kč</td><td>21 %</td><td>18 144 Kč</td><td>Zodpovědná osoba předloží doklad. Datum: 14. 12. 2026.</td></tr>
+<tr><td>Položka 13</td><td>Rozsáhlý popis smluvního ujednání týkajícího se opravy, údržby a pravidelného vyúčtování služeb v domě.</td><td>13 ks</td><td>2 160 Kč</td><td>16 250 Kč</td><td>21 %</td><td>19 656 Kč</td><td>Zodpovědná osoba předloží doklad. Datum: 14. 12. 2026.</td></tr>
+<tr><td>Položka 14</td><td>Rozsáhlý popis smluvního ujednání týkajícího se opravy, údržby a pravidelného vyúčtování služeb v domě.</td><td>14 ks</td><td>2 230 Kč</td><td>17 500 Kč</td><td>21 %</td><td>21 168 Kč</td><td>Zodpovědná osoba předloží doklad. Datum: 14. 12. 2026.</td></tr>
+<tr><td>Položka 15</td><td>Rozsáhlý popis smluvního ujednání týkajícího se opravy, údržby a pravidelného vyúčtování služeb v domě.</td><td>15 ks</td><td>2 300 Kč</td><td>18 750 Kč</td><td>21 %</td><td>22 680 Kč</td><td>Zodpovědná osoba předloží doklad. Datum: 14. 12. 2026.</td></tr>
+<tr><td>Položka 16</td><td>Rozsáhlý popis smluvního ujednání týkajícího se opravy, údržby a pravidelného vyúčtování služeb v domě.</td><td>16 ks</td><td>2 370 Kč</td><td>20 000 Kč</td><td>21 %</td><td>24 192 Kč</td><td>Zodpovědná osoba předloží doklad. Datum: 14. 12. 2026.</td></tr>
+<tr><td>Položka 17</td><td>Rozsáhlý popis smluvního ujednání týkajícího se opravy, údržby a pravidelného vyúčtování služeb v domě.</td><td>17 ks</td><td>2 440 Kč</td><td>21 250 Kč</td><td>21 %</td><td>25 704 Kč</td><td>Zodpovědná osoba předloží doklad. Datum: 14. 12. 2026.</td></tr>
+<tr><td>Položka 18</td><td>Rozsáhlý popis smluvního ujednání týkajícího se opravy, údržby a pravidelného vyúčtování služeb v domě.</td><td>18 ks</td><td>2 510 Kč</td><td>22 500 Kč</td><td>21 %</td><td>27 216 Kč</td><td>Zodpovědná osoba předloží doklad. Datum: 14. 12. 2026.</td></tr>
+<tr><td colspan="3"><strong>SOUČET A VYHODNOCENÍ</strong></td><td colspan="5"><strong>Výsledný rozpočet včetně rezervy 20 % a přehledu rizik</strong></td></tr></tbody></table>
+<svg width="300" height="130" viewBox="0 0 300 130" xmlns="http://www.w3.org/2000/svg"><rect width="300" height="130" fill="#eef2f7"/><rect x="25" y="20" width="70" height="85" fill="#254f7e"/><rect x="115" y="45" width="70" height="60" fill="#44a088"/></svg>
+<p>Závěrečná doporučení a podpisy smluvních stran.</p>
+</div><div class="turn-action-controls"><button>Copy</button></div></article>
+<pre id="result">PENDING</pre><textarea id="docxpayload"></textarea><textarea id="pdfpayload"></textarea>
+<script src="../src/content.js"></script><script>
+setTimeout(()=>{const w=document.querySelector('[data-craft-kind="word"]'),p=document.querySelector('[data-craft-kind="pdf"]');if(!w||!p){document.querySelector("#result").textContent="BUTTONS_NOT_FOUND";return;}w.click();p.click();},600);
+setTimeout(()=>{document.querySelector("#result").textContent="CRAFT_A4_RESULT="+JSON.stringify({word:window.wordResult||null,pdf:window.pdfResult||null});document.getElementById("docxpayload").textContent=window.__docxBase64||"";document.getElementById("pdfpayload").textContent=window.__pdfBase64||"";},5200);
+</script></body></html>
