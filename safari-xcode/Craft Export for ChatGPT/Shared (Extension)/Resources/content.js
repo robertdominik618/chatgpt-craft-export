@@ -282,14 +282,16 @@
 
   function textRun(text, options = {}) {
     if (!text) return "";
-    const props = ['<w:lang w:val="cs-CZ" w:eastAsia="cs-CZ"/>'];
+    // OOXML CT_RPr has a fixed child-element order. Malformed ordering may
+    // cause Word/Quick Look to silently drop the intended typography.
+    const props = [];
+    if (options.code) props.push('<w:rFonts w:ascii="Menlo" w:hAnsi="Menlo"/>');
     if (options.bold) props.push("<w:b/>");
     if (options.italic) props.push("<w:i/>");
+    if (options.link) props.push('<w:color w:val="244B70"/>', '<w:u w:val="single"/>');
+    if (options.code) props.push('<w:shd w:val="clear" w:color="auto" w:fill="F3F4F6"/>');
     if (options.sizeHalfPoints) props.push('<w:sz w:val="'+Math.max(12,Math.round(options.sizeHalfPoints))+'"/>');
-    if (options.code) {
-      props.push('<w:rFonts w:ascii="Menlo" w:hAnsi="Menlo"/>');
-      props.push('<w:shd w:val="clear" w:color="auto" w:fill="F3F4F6"/>');
-    }
+    props.push('<w:lang w:val="cs-CZ" w:eastAsia="cs-CZ"/>');
     return `<w:r>${props.length ? `<w:rPr>${props.join("")}</w:rPr>` : ""}<w:t xml:space="preserve">${escapeXml(options.code ? text : formatCzechSpacing(text))}</w:t></w:r>`;
   }
 
@@ -311,16 +313,28 @@
     }
 
     if (tag === "a") {
-      const label = normalizeText(node.textContent);
-      const href = node.getAttribute("href");
-      const combined = href && href !== label ? `${label} (${href})` : label;
-      return textRun(combined, next);
+      const href = node.getAttribute("href") || "";
+      let url = null;
+      try {
+        const candidate = new URL(href, document.baseURI);
+        if (["https:", "http:", "mailto:"].includes(candidate.protocol)) url = candidate.href;
+      } catch {
+        // A malformed link must not discard its visible text or embedded image.
+      }
+      const linked = { ...next, link: Boolean(url) };
+      const content = Array.from(node.childNodes).map(child => inlineRuns(child, linked)).join("")
+        || textRun(normalizeText(node.textContent) || url || "Odkaz", linked);
+      if (!url) return content;
+      const relationshipId = `rIdLink${activeDocLinks.size + 1}`;
+      activeDocLinks.set(relationshipId, url);
+      return `<w:hyperlink r:id="${relationshipId}" w:history="1">${content}</w:hyperlink>`;
     }
 
     return Array.from(node.childNodes).map((child) => inlineRuns(child, next)).join("");
   }
 
   let activeDocMedia = new Map();
+  let activeDocLinks = new Map();
   let activeCellImageWidthPx = null;
 
   function drawingRun(node) {
@@ -406,8 +420,9 @@
     const grid=widths.map(width=>'<w:gridCol w:w="'+width+'"/>').join("");
     const border=(side,color,size=4)=>'<w:'+side+' w:val="single" w:sz="'+size+'" w:color="'+color+'"/>';
     const borderXml='<w:tblBorders>'+["top","left","bottom","right"].map(x=>border(x,"CBD5DF")).join("")+border("insideH","DFE4E9",3)+border("insideV","DFE4E9",3)+'</w:tblBorders>';
-    const tblPr='<w:tblW w:w="9072" w:type="dxa"/><w:tblInd w:w="0" w:type="dxa"/><w:tblLayout w:type="fixed"/>'+
-      '<w:tblCellMar>'+edges("top",65)+edges("bottom",65)+edges("left",margin)+edges("right",margin)+'</w:tblCellMar>'+borderXml;
+    // OOXML CT_TblPr child order: width, indent, borders, layout, cell margins.
+    const tblPr='<w:tblW w:w="9072" w:type="dxa"/><w:tblInd w:w="0" w:type="dxa"/>'+borderXml+
+      '<w:tblLayout w:type="fixed"/><w:tblCellMar>'+edges("top",65)+edges("bottom",65)+edges("left",margin)+edges("right",margin)+'</w:tblCellMar>';
     const body=rows.map((row,rowIndex)=>{
       const isHeaderRow=Boolean(row.closest("thead"))||(rowIndex===0 && rows.length>1);
       let col=0;
@@ -426,7 +441,7 @@
         const content=inlineRuns(cell,{bold:isHeader,sizeHalfPoints:fontSize})||textRun(" ",{sizeHalfPoints:fontSize});
         activeCellImageWidthPx=old;
         const pPr='<w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>'+
-          (numeric&&!isHeader?'<w:jc w:val="right"/>':"")+'</w:pPr>';
+          '<w:jc w:val="'+(numeric&&!isHeader?"right":"left")+'"/></w:pPr>';
         return '<w:tc><w:tcPr>'+tcPr+'</w:tcPr><w:p>'+pPr+content+'</w:p></w:tc>';
       }).join("");
       const trPr='<w:trPr><w:cantSplit/>'+(isHeaderRow?'<w:tblHeader w:val="true"/>':"")+'</w:trPr>';
@@ -448,12 +463,21 @@
         blocks.push(paragraphXml(node, `Heading${level}`));
         return;
       }
+      if (tag === "a" && node.querySelector("img")) {
+        // Figure links often wrap generated images; preserve both the drawing and link.
+        blocks.push(paragraphXml(node));
+        return;
+      }
       if (tag === "img") {
         blocks.push('<w:p>' + drawingRun(node) + '</w:p>');
         return;
       }
       if (tag === "p") {
         blocks.push(paragraphXml(node));
+        return;
+      }
+      if (tag === "figcaption") {
+        blocks.push('<w:p><w:pPr><w:spacing w:before="0" w:after="140"/></w:pPr>' + inlineRuns(node, {italic:true,sizeHalfPoints:18}) + '</w:p>');
         return;
       }
       if (tag === "pre") {
@@ -481,7 +505,7 @@
       }
 
       const meaningfulChildren = Array.from(node.children).filter((child) =>
-        ["H1","H2","H3","H4","H5","H6","P","PRE","BLOCKQUOTE","TABLE","UL","OL","HR","DIV","SECTION","ARTICLE","FIGURE","IMG","MAIN","HEADER","FOOTER"].includes(child.tagName)
+        ["H1","H2","H3","H4","H5","H6","P","PRE","BLOCKQUOTE","TABLE","UL","OL","HR","DIV","SECTION","ARTICLE","FIGURE","FIGCAPTION","IMG","A","SPAN","PICTURE","MAIN","HEADER","FOOTER"].includes(child.tagName)
       );
       if (meaningfulChildren.length) {
         meaningfulChildren.forEach((child) => emit(child, listPrefix));
@@ -614,9 +638,12 @@
   async function buildDocxBlob(message) {
     const {root: clean, media, warnings} = await richSnapshot(message);
     activeDocMedia = new Map(media.map(item => [item.id,item]));
+    activeDocLinks = new Map();
     const title = titleFromMessage(message);
     const body = blockXml(clean);
+    const hyperlinks = Array.from(activeDocLinks.entries());
     activeDocMedia = new Map();
+    activeDocLinks = new Map();
     const created = new Date().toISOString();
 
     const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -635,23 +662,23 @@
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
     <w:name w:val="Normal"/>
-    <w:rPr><w:rFonts w:ascii="Inter" w:hAnsi="Inter" w:cs="Inter"/><w:sz w:val="21"/><w:color w:val="26323D"/><w:lang w:val="cs-CZ"/></w:rPr>
-    <w:pPr><w:jc w:val="both"/><w:widowControl/><w:spacing w:after="135" w:line="280" w:lineRule="auto"/></w:pPr>
+    <w:pPr><w:widowControl/><w:spacing w:after="135" w:line="280" w:lineRule="auto"/><w:jc w:val="both"/></w:pPr>
+    <w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:color w:val="26323D"/><w:sz w:val="21"/><w:lang w:val="cs-CZ"/></w:rPr>
   </w:style>
   <w:style w:type="paragraph" w:styleId="Heading1">
     <w:name w:val="heading 1"/><w:basedOn w:val="Normal"/>
+    <w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="280" w:after="125"/><w:jc w:val="left"/></w:pPr>
     <w:rPr><w:b/><w:color w:val="203854"/><w:sz w:val="32"/><w:lang w:val="cs-CZ"/></w:rPr>
-    <w:pPr><w:keepNext/><w:keepLines/><w:jc w:val="left"/><w:spacing w:before="280" w:after="125"/></w:pPr>
   </w:style>
   <w:style w:type="paragraph" w:styleId="Heading2">
     <w:name w:val="heading 2"/><w:basedOn w:val="Normal"/>
+    <w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="230" w:after="110"/><w:jc w:val="left"/></w:pPr>
     <w:rPr><w:b/><w:color w:val="203854"/><w:sz w:val="27"/><w:lang w:val="cs-CZ"/></w:rPr>
-    <w:pPr><w:keepNext/><w:keepLines/><w:jc w:val="left"/><w:spacing w:before="230" w:after="110"/></w:pPr>
   </w:style>
   <w:style w:type="paragraph" w:styleId="Heading3">
     <w:name w:val="heading 3"/><w:basedOn w:val="Normal"/>
+    <w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="180" w:after="95"/><w:jc w:val="left"/></w:pPr>
     <w:rPr><w:b/><w:color w:val="203854"/><w:sz w:val="23"/><w:lang w:val="cs-CZ"/></w:rPr>
-    <w:pPr><w:keepNext/><w:keepLines/><w:jc w:val="left"/><w:spacing w:before="180" w:after="95"/></w:pPr>
   </w:style>
 </w:styles>`;
     const entries = [
@@ -711,6 +738,7 @@
   <Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>
   <Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>
   ${media.map(item => '<Relationship Id="rIdImage' + item.id + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image' + item.id + '.' + (item.data.startsWith("data:image/jpeg") ? "jpeg" : "png") + '"/>').join("")}
+  ${hyperlinks.map(([id, url]) => '<Relationship Id="' + escapeXml(id) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="' + escapeXml(url) + '" TargetMode="External"/>').join("")}
 </Relationships>`
       },
       {

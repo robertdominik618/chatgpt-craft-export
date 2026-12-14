@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.10 - 2026-12-14
+
+- Preserve generated images and SVG diagrams wrapped in clickable links in DOCX, including figure captions and nested inline wrappers.
+- Emit real OOXML hyperlink relationships and keep visible link labels unmodified; accept only http(s) and mailto targets.
+- Correct OOXML child ordering for paragraph styles, run formatting and table properties, improving rendering consistency in Microsoft Word, WordCraft and macOS Quick Look.
+- Use cross-application Arial for DOCX body and headings (matching the PDF fallback on macOS) and explicitly left-align descriptive table cells while keeping numeric cells right-aligned.
+- Add real-browser end-to-end regressions for a short answer and a multi-page A4 Czech contract-style report: DOCX ZIP/XML, 160 mm tables, images, hyperlinks and actual PDF pagination.
+- Add a PDFKit page renderer for manual visual inspection of every PDF page.
+
 ## 0.3.9 - 2026-12-14
 
 - Fix WordCraft missing-font dialog: generated DOCX uses Inter, the editor's built-in fallback, instead of hard-coding Aptos.

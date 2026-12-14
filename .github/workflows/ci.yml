@@ -18,6 +18,8 @@ jobs:
           node-version: 22
       - run: npm test
       - run: npm run build
+      - name: Real-browser DOCX and PDF regression
+        run: python3 tests/qa_export.py
       - name: Package browser builds
         run: |
           cd dist/chromium && zip -qr ../craft-export-chromium.zip .

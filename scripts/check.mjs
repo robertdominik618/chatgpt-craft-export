@@ -41,7 +41,10 @@ for (const needle of [
   "formatCzechSpacing",
   "finalMessageId",
   "cs-CZ",
-  "Inter",
+  'w:ascii="Arial"',
+  "activeDocLinks",
+  "rIdLink",
+  "figcaption",
   "w:footerReference",
   "craft-wide-table"
 ]) {
