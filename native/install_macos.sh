@@ -8,7 +8,20 @@ HOST_NAME="cz.urgentsolution.craftexport.pdfcraft"
 
 mkdir -p "$APP_SUPPORT"
 cp "$ROOT/native/pdfcraft_bridge.py" "$HOST"
+cp "$ROOT/native/export_services.py" "$APP_SUPPORT/export_services.py"
 chmod 755 "$HOST"
+# The PDFKit inspection helper renders actual PDF pages for the print preview.
+# Compilation is local and optional; unsupported systems keep the HTML preview.
+if [[ -f "$ROOT/native/pdf_inspect.swift" ]] && command -v swiftc >/dev/null 2>&1; then
+  if ! swiftc -O "$ROOT/native/pdf_inspect.swift" -o "$APP_SUPPORT/art-pdf-inspect.tmp"; then
+    echo "Warning: PDFKit preview compiler is unavailable; using HTML preview."
+    rm -f "$APP_SUPPORT/art-pdf-inspect.tmp"
+  else
+    chmod 755 "$APP_SUPPORT/art-pdf-inspect.tmp"
+    mv -f "$APP_SUPPORT/art-pdf-inspect.tmp" "$APP_SUPPORT/art-pdf-inspect"
+    echo "PDFKit preview and page audit installed."
+  fi
+fi
 
 CHROME_ID="${CRAFT_EXPORT_CHROME_ID:-}"
 if [[ -z "$CHROME_ID" ]]; then

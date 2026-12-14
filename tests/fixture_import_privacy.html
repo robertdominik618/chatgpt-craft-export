@@ -1,0 +1,37 @@
+<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>ART import/redaction/archive regression</title></head>
+<body><pre id="result">PENDING</pre>
+<script src="../src/advanced.js"></script>
+<script>
+(async()=>{
+ try{
+  const api=window.CraftExportAdvanced;
+  const demo={title:"Rodinná zpráva",current_node:"a3",mapping:{
+   a1:{parent:null,message:{author:{role:"user"},create_time:1,content:{parts:["Pošlete zprávu na osoba@example.cz nebo na +420 777 123 456."]}}},
+   a2:{parent:"a1",message:{author:{role:"assistant"},create_time:2,metadata:{channel:"commentary"},content:{parts:["Průběžná zpráva se nemá objevit."]}}},
+   a3:{parent:"a2",message:{author:{role:"assistant"},create_time:3,metadata:{channel:"final"},content:{parts:["Výsledek: CZ65 0800 0000 1920 0014 5399 a 123456/1234.","Další kapitola a příloha."]}}}
+  }};
+  const files=api.importConversationsObject([demo]);
+  const nodes=api.sourcesFor(null,{scope:"imported"},()=>[]);
+  const snapshot={root:nodes[0].cloneNode(true),media:[],warnings:[]};
+  const options=api.normalizeOptions({redaction:"both",includeTOC:true,includeSources:true,template:"art-units",customColor:"#267789"});
+  api.redactSnapshot(snapshot,options);api.enhanceSnapshot(snapshot,options);
+  const model=api.describeSnapshot(snapshot,"Rodinná zpráva",options);
+  const pkg=await api.archive(snapshot,model,options);
+  document.getElementById("result").textContent="IMPORT_TEST="+JSON.stringify({
+    files:files.length,title:api.importedTitle(),roles:nodes[0].querySelectorAll("h2").length,
+    hasUser:snapshot.root.textContent.includes("Zadání"),
+    hasAssistant:snapshot.root.textContent.includes("Odpověď"),
+    leaksEmail:snapshot.root.textContent.includes("osoba@example.cz"),
+    leaksPhone:snapshot.root.textContent.includes("777 123 456"),
+    leaksIban:snapshot.root.textContent.includes("CZ65"),
+    leakInterim:snapshot.root.textContent.includes("Průběžná"),
+    redacted:model.redaction.count,
+    manifestFiles:pkg.manifest.fileChecksums.length,
+    hashLength:pkg.manifest.sha256Text.length,
+    hasHtml:pkg.files.some(x=>x.name==="document.html"),
+    hasCsv:pkg.files.some(x=>x.name.endsWith(".csv")),
+    sourceUrl:pkg.manifest.sourceURL
+  });
+ }catch(error){document.getElementById("result").textContent="IMPORT_ERROR="+String(error.stack||error);}
+})();
+</script></body></html>

@@ -10,6 +10,11 @@
     scope: "final",
     orientation: "auto",
     includeArchive: false,
+    includeTOC: false,
+    includeSources: false,
+    destination: "downloads",
+    redaction: "none",
+    customColor: "#203854",
     selectedIds: []
   });
 
@@ -17,11 +22,20 @@
     report: "Profesionální zpráva",
     contract: "Smlouva a právní dokument",
     analysis: "Analýza a tabulky",
-    presentation: "Prezentace a infografika"
+    presentation: "Prezentace a infografika",
+    "art-kids": "ART Kids – rodinné dokumenty",
+    "art-pics": "ART Pics – obrazové reporty",
+    "art-books": "ART Books – publikace",
+    "art-docs": "ART Docs – evidence a archiv",
+    "art-taxes": "ART Taxes – účetní zprávy",
+    "art-units": "ART Units – SVJ a nemovitosti",
+    "art-sports": "ART Sports – sportovní výstupy"
   });
   const MODEL_VERSION = 1;
   let latest = { ...DEFAULTS };
   let panelRoot = null;
+  let importedConversations = [];
+  let activeImportedId = null;
 
   function normalizeOptions(raw) {
     const obj = raw && typeof raw === "object" ? raw : {};
@@ -30,9 +44,14 @@
       format: choose("format", ["word", "pdf", "both"]),
       mode: choose("mode", ["hybrid", "editable", "visual"]),
       template: choose("template", Object.keys(TEMPLATE_LABELS)),
-      scope: choose("scope", ["final", "selected", "loaded"]),
+      scope: choose("scope", ["final", "selected", "loaded", "imported"]),
       orientation: choose("orientation", ["auto", "portrait", "landscape"]),
       includeArchive: Boolean(obj.includeArchive),
+      includeTOC: Boolean(obj.includeTOC),
+      includeSources: Boolean(obj.includeSources),
+      destination: choose("destination", ["downloads", "icloud"]),
+      redaction: choose("redaction", ["none", "contacts", "finance", "both"]),
+      customColor: /^#[0-9a-f]{6}$/i.test(obj.customColor || "") ? obj.customColor : DEFAULTS.customColor,
       selectedIds: Array.isArray(obj.selectedIds) ? obj.selectedIds.slice(0, 100).map(String) : []
     };
   }
@@ -83,8 +102,15 @@
           .map(c => safeText(c.textContent, 1600)))
       };
     });
-    const text = root.innerText || root.textContent || "";
-    const plainText = text.replace(/\s+/g, " ").trim();
+    // Detached HTML clones do not reliably expose innerText. Join adjacent
+    // text nodes explicitly so table cells/headings do not become false words.
+    const textNodes=[];
+    const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+    while(walker.nextNode()){
+      const part=(walker.currentNode.nodeValue||"").trim();
+      if(part)textNodes.push(part);
+    }
+    const plainText = textNodes.join(" ").replace(/\s+/g, " ").trim();
     const images = Array.from(root.querySelectorAll("img")).map(img => ({
       alt: safeText(img.alt, 140),
       embedded: img.hasAttribute("data-craft-image-id"),
@@ -102,7 +128,7 @@
       schema: "art.craft.export.v" + MODEL_VERSION,
       title: safeText(title, 180),
       timestamp: new Date().toISOString(),
-      sourceURL: typeof location !== "undefined" ? location.href : "",
+      sourceURL: typeof location !== "undefined" ? location.origin + location.pathname : "",
       language: "cs-CZ",
       options,
       counts: {
@@ -115,6 +141,7 @@
         links: links.length
       },
       headings, tables: structuredTables, images, links,
+      redaction: snapshot.redaction || {count:0},
       warnings: snapshot.warnings.slice(),
       text: plainText
     };
@@ -153,7 +180,8 @@
 
   function themeCss(model, opts, layout) {
     const options = normalizeOptions(opts);
-    const accent = options.template === "contract" ? "#263445" :
+    const accent = options.template.startsWith("art-") ? options.customColor :
+      options.template === "contract" ? "#263445" :
       options.template === "analysis" ? "#245779" :
       options.template === "presentation" ? "#276B67" : "#203854";
     const blocks = [
@@ -212,9 +240,87 @@
     return items;
   }
 
+  function importConversationsObject(data) {
+    const source=Array.isArray(data)?data:
+      Array.isArray(data?.conversations)?data.conversations:[data];
+    const extracted=[];
+    for(const [index,entry] of source.entries()){
+      if(!entry || typeof entry!=="object" || !entry.mapping)continue;
+      const title=safeText(entry.title || "Konverzace "+(index+1),160);
+      const mapping=entry.mapping;
+      let raw=[];
+      if(entry.current_node && mapping[entry.current_node]){
+        const chain=[];
+        const seen=new Set();
+        let nodeId=entry.current_node;
+        while(nodeId && mapping[nodeId] && !seen.has(nodeId) && chain.length<20000){
+          seen.add(nodeId);chain.push(mapping[nodeId]);nodeId=mapping[nodeId].parent;
+        }
+        raw=chain.reverse();
+      }else{
+        raw=Object.values(mapping).sort((a,b)=>
+          (a.message?.create_time||0)-(b.message?.create_time||0));
+      }
+      const node=document.createElement("section");
+      node.className="craft-imported-conversation";
+      const head=document.createElement("h1");head.textContent=title;node.appendChild(head);
+      let count=0;
+      for(const row of raw){
+        const message=row?.message;
+        const role=message?.author?.role;
+        if(!["user","assistant"].includes(role))continue;
+        const channel=message?.metadata?.channel;
+        if(role==="assistant" && channel && channel!=="final")continue;
+        const parts=Array.isArray(message?.content?.parts)?message.content.parts:[];
+        const fragments=parts.map(part=>typeof part==="string"?part:
+          typeof part?.text==="string"?part.text:"").filter(Boolean);
+        if(!fragments.length)continue;
+        const section=document.createElement("section");
+        const label=document.createElement("h2");
+        label.textContent=role==="user"?"Zadání":"Odpověď";
+        section.appendChild(label);
+        for(const fragment of fragments){
+          const lines=fragment.split(/\r?\n/);
+          for(const line of lines){
+            if(!line.trim())continue;
+            const paragraph=document.createElement("p");
+            paragraph.textContent=line;
+            section.appendChild(paragraph);
+          }
+        }
+        node.appendChild(section);
+        count++;
+      }
+      if(count)extracted.push({id:"import:"+index,title,count,node});
+    }
+    importedConversations=extracted.slice(0,200);
+    activeImportedId=importedConversations[0]?.id||null;
+    return importedConversations.map(({id,title,count})=>({id,title,count}));
+  }
+
+  async function importConversationFile(file) {
+    if(!file || !/\.json$/i.test(file.name||""))throw new Error("Vyberte soubor conversations.json ze svého exportu ChatGPT.");
+    if(file.size>150*1024*1024)throw new Error("Soubor přesahuje 150 MB. Rozdělte archiv na menší části.");
+    return importConversationsObject(JSON.parse(await file.text()));
+  }
+
+  function importedTitle() {
+    return importedConversations.find(x=>x.id===activeImportedId)?.title || "Importovaná konverzace";
+  }
+
+  function selectImported(id) {
+    if(!importedConversations.some(x=>x.id===id))throw new Error("Neznámá importovaná konverzace");
+    activeImportedId=id;
+  }
+
   function sourcesFor(message, opts, responseNodes) {
     const options = normalizeOptions(opts);
     if(options.scope === "final") return responseNodes(message);
+    if(options.scope === "imported"){
+      const selected=importedConversations.find(x=>x.id===activeImportedId);
+      if(!selected)throw new Error("Nejprve vyberte vlastní archiv a konverzaci.");
+      return [selected.node];
+    }
     const items = listAvailableAnswers();
     let selected = items;
     if(options.scope === "selected") selected = items.filter(x => options.selectedIds.includes(x.key));
@@ -235,19 +341,136 @@
       String(style || "") + '</style></head><body>' + sanitized.outerHTML + '</body></html>';
   }
 
+  function redactSnapshot(snapshot, opts) {
+    const options=normalizeOptions(opts);
+    const out=snapshot.root;
+    if(options.redaction === "none") return snapshot;
+    const patterns=[];
+    if(["contacts","both"].includes(options.redaction)){
+      patterns.push([/[\w.+%-]+@[\w.-]+\.[A-Za-z]{2,}/g,"[E-MAIL SKRYT]"]);
+      patterns.push([/(?<!\d)(?:\+420[\s\u00a0-]?)?[67]\d{2}[\s\u00a0-]?\d{3}[\s\u00a0-]?\d{3}(?!\d)/g,"[TELEFON SKRYT]"]);
+    }
+    if(["finance","both"].includes(options.redaction)){
+      patterns.push([/\bCZ(?:[\s\u00a0]?\d){22}\b/gi,"[IBAN SKRYT]"]);
+      patterns.push([/\b(?:\d{1,6}-)?\d{2,10}\/\d{4}\b/g,"[ÚČET SKRYT]"]);
+      patterns.push([/\b\d{6}\/\d{3,4}\b/g,"[IDENTIFIKÁTOR SKRYT]"]);
+    }
+    let count=0;
+    const walker=document.createTreeWalker(out,NodeFilter.SHOW_TEXT);
+    const nodes=[];
+    while(walker.nextNode())nodes.push(walker.currentNode);
+    for(const node of nodes){
+      if(node.parentElement?.closest("script,style"))continue;
+      let text=node.nodeValue||"";
+      for(const [regex,label] of patterns){
+        text=text.replace(regex,()=>{count++;return label;});
+      }
+      node.nodeValue=text;
+    }
+    for(const link of out.querySelectorAll("a[href]")){
+      const href=link.getAttribute("href")||"";
+      if(options.redaction!=="none" && /^(mailto:|tel:)/i.test(href))link.removeAttribute("href");
+    }
+    snapshot.redaction={count,mode:options.redaction};
+    if(snapshot.media.length){
+      snapshot.warnings.push("Anonymizace se nevztahuje na text vložený přímo v obrázcích.");
+    }
+    return snapshot;
+  }
+
+  function enhanceSnapshot(snapshot, opts) {
+    const options=normalizeOptions(opts);
+    const root=snapshot.root;
+    if(options.includeTOC){
+      const headings=Array.from(root.querySelectorAll("h1,h2,h3"));
+      if(headings.length>2){
+        const nav=document.createElement("nav");
+        nav.className="craft-export-toc";
+        const title=document.createElement("h2");title.textContent="Obsah";nav.appendChild(title);
+        const list=document.createElement("ol");nav.appendChild(list);
+        for(const [i,heading] of headings.entries()){
+          const id="art-section-"+(i+1);
+          heading.id=id;
+          const li=document.createElement("li"),link=document.createElement("a");
+          link.href="#"+id;link.textContent=safeText(heading.textContent,160);
+          li.appendChild(link);list.appendChild(li);
+        }
+        headings[0].after(nav);
+      }
+    }
+    if(options.includeSources){
+      const links=Array.from(root.querySelectorAll("a[href]"))
+        .filter(el=>/^(https?:|mailto:)/i.test(el.getAttribute("href")||""));
+      const seen=new Set(), sources=[];
+      for(const link of links){
+        const url=link.getAttribute("href");
+        if(seen.has(url))continue;
+        seen.add(url);sources.push({url,label:safeText(link.textContent,140)||url});
+      }
+      if(sources.length){
+        const section=document.createElement("section");
+        section.className="craft-export-sources";
+        const h=document.createElement("h2");h.textContent="Zdroje a odkazy";section.appendChild(h);
+        const list=document.createElement("ol");
+        for(const source of sources.slice(0,120)){
+          const li=document.createElement("li"),a=document.createElement("a");
+          a.href=source.url;a.textContent=source.label;
+          li.appendChild(a);list.appendChild(li);
+        }
+        section.appendChild(list);root.appendChild(section);
+      }
+    }
+    return snapshot;
+  }
+
+  function csvForTable(table) {
+    const quote=value=>{
+      const s=String(value??"").replace(/^[=+@-]/,x=>"'"+x);
+      return '"'+s.replace(/"/g,'""')+'"';
+    };
+    return "\ufeff"+table.data.map(row=>row.map(quote).join(";")).join("\r\n")+"\r\n";
+  }
+
   async function archive(snapshot, model, opts) {
     if(!crypto?.subtle) throw new Error("Pro kontrolní součet je vyžadováno bezpečné prostředí prohlížeče.");
-    const text = new TextEncoder().encode(model.text);
-    const bytes = await crypto.subtle.digest("SHA-256", text);
-    const fingerprint = Array.from(new Uint8Array(bytes)).map(x=>x.toString(16).padStart(2,"0")).join("");
-    return {
-      manifest: {
-        ...model,
-        sha256Text: fingerprint,
-        media: snapshot.media.map(i=>({id:i.id,width:i.width,height:i.height,format:i.data.split(";")[0]}))
-      },
-      html: htmlForPreview(snapshot.root, "")
+    const encoder=new TextEncoder();
+    const hex=bytes=>Array.from(new Uint8Array(bytes)).map(x=>x.toString(16).padStart(2,"0")).join("");
+    const digest=async data=>hex(await crypto.subtle.digest("SHA-256",data));
+    const text=encoder.encode(model.text);
+    const fingerprint=await digest(text);
+    const html=htmlForPreview(snapshot.root,"");
+    const files=[
+      {name:"document.html",data:html},
+      {name:"sources.json",data:JSON.stringify(model.links,null,2)}
+    ];
+    for (const table of model.tables){
+      files.push({name:"data/tabulka-"+String(table.index+1).padStart(2,"0")+".csv",data:csvForTable(table)});
+    }
+    for (const item of snapshot.media){
+      if(!/^data:image\/(png|jpeg);base64,/i.test(item.data))continue;
+      const extension=item.data.startsWith("data:image/jpeg") ? ".jpg" : ".png";
+      const binary=atob(item.data.slice(item.data.indexOf(",")+1));
+      files.push({
+        name:"media/obrazek-"+String(item.id).padStart(3,"0")+extension,
+        data:Uint8Array.from(binary,ch=>ch.charCodeAt(0))
+      });
+    }
+    const checksums=await Promise.all(files.map(async file=>{
+      const bytes=typeof file.data==="string"?encoder.encode(file.data):file.data;
+      return {name:file.name,bytes:bytes.byteLength,sha256:await digest(bytes)};
+    }));
+    const manifest={
+      ...model,
+      sha256Text:fingerprint,
+      fileChecksums:checksums,
+      media:snapshot.media.map(i=>({id:i.id,width:i.width,height:i.height,format:i.data.split(";")[0]}))
     };
+    files.unshift({name:"manifest.json",data:JSON.stringify(manifest,null,2)});
+    files.push({name:"README.txt",data:
+      "ART Craft Export – lokální kontrolní archiv\n"+
+      "Soubor manifest.json obsahuje SHA-256 jednotlivých součástí.\n"+
+      "Dokument HTML a datové soubory mohou obsahovat důvěrné informace.\n"});
+    return {manifest,html,files};
   }
 
   function createPanel(params) {
@@ -259,17 +482,21 @@
     modal.className = "craft-advanced-modal";
     modal.setAttribute("role","dialog");
     modal.setAttribute("aria-modal","true");
-    modal.setAttribute("aria-label","ART Craft Export – rozšířený export");
+    modal.setAttribute("aria-label","ART Šablony – profesionální export");
     root.appendChild(modal);
     const top = document.createElement("div");
     top.className = "craft-advanced-header";
     const title=document.createElement("strong");
-    title.textContent="ART Craft Export";
+    title.textContent="ART Šablony";
     const close=document.createElement("button");
     close.type="button";close.className="craft-advanced-close";close.textContent="×";
     close.setAttribute("aria-label","Zavřít nabídku");
     close.onclick=()=>root.remove();
     top.append(title,close);modal.appendChild(top);
+    const certification=document.createElement("p");
+    certification.className="craft-advanced-caveat";
+    certification.textContent="Standardní PDF a editovatelný DOCX. PDF/A a PDF/UA nejsou v této verzi certifikovány a nejsou označovány jako kompatibilní.";
+    modal.appendChild(certification);
     const intro=document.createElement("p");
     intro.textContent="Vyberte formát a styl dokumentu. Údaje zůstávají na tomto zařízení.";
     intro.className="craft-advanced-description";modal.appendChild(intro);
@@ -294,7 +521,18 @@
     select("template","Šablona",Object.entries(TEMPLATE_LABELS));
     select("mode","Režim",[["hybrid","Hybrid Smart Export"],["editable","Professional Edit"],["visual","Visual Fidelity"]]);
     select("orientation","Stránka",[["auto","Automatická A4"],["portrait","A4 na výšku"],["landscape","A4 na šířku"]]);
-    select("scope","Rozsah",[["final","Závěrečná odpověď"],["selected","Vybrané načtené odpovědi"],["loaded","Všechny načtené odpovědi"]]);
+    select("scope","Rozsah",[["final","Závěrečná odpověď"],["selected","Vybrané načtené odpovědi"],["loaded","Všechny načtené odpovědi"],["imported","Vlastní archiv conversations.json"]]);
+    select("destination","Uložení",[["downloads","Stažené soubory"],["icloud","iCloud Drive / ART Docs / Exporty"]]);
+    select("redaction","Ochrana osobních údajů",[["none","Bez anonymizace"],["contacts","E-maily a česká mobilní čísla"],["finance","IBAN, bankovní účty a identifikátory"],["both","Kontakty i finanční údaje"]]);
+    const accentRow=document.createElement("label");
+    accentRow.className="craft-advanced-field";
+    const accentCaption=document.createElement("span");
+    accentCaption.textContent="Barva šablony (volitelná)";
+    const accentInput=document.createElement("input");accentInput.type="color";
+    accentInput.value=DEFAULTS.customColor;
+    accentInput.dataset.option="customColor";
+    accentRow.append(accentCaption,accentInput);fields.appendChild(accentRow);
+    selections.customColor=accentInput;
 
     const selectionBox=document.createElement("div");
     selectionBox.className="craft-advanced-selection";fields.appendChild(selectionBox);
@@ -303,6 +541,18 @@
     const arch=document.createElement("input");arch.type="checkbox";
     const archText=document.createElement("span");archText.textContent="Uložit také kontrolní archiv (HTML + JSON)";
     archiveRow.append(arch,archText);fields.appendChild(archiveRow);
+    const tocRow=document.createElement("label");tocRow.className="craft-advanced-archive";
+    const toc=document.createElement("input");toc.type="checkbox";
+    const tocLabel=document.createElement("span");tocLabel.textContent="Automaticky sestavit obsah dokumentu";
+    tocRow.append(toc,tocLabel);fields.appendChild(tocRow);
+    const sourcesRow=document.createElement("label");sourcesRow.className="craft-advanced-archive";
+    const sources=document.createElement("input");sources.type="checkbox";
+    const sourcesLabel=document.createElement("span");sourcesLabel.textContent="Připojit přehled zdrojů a odkazů";
+    sourcesRow.append(sources,sourcesLabel);fields.appendChild(sourcesRow);
+    const redactionCaveat=document.createElement("p");
+    redactionCaveat.className="craft-advanced-caveat";
+    redactionCaveat.textContent="Anonymizace upravuje pouze text dokumentu; údaje přímo v obrázcích vyžadují ruční kontrolu. U exportu se nemění původní zpráva.";
+    fields.appendChild(redactionCaveat);
     const notices=document.createElement("div");
     notices.className="craft-advanced-notices";notices.setAttribute("aria-live","polite");modal.appendChild(notices);
     const foot=document.createElement("div");
@@ -311,7 +561,10 @@
     preview.className="craft-advanced-secondary";
     const exportButton=document.createElement("button");exportButton.type="button";exportButton.textContent="Vytvořit dokument";
     exportButton.className="craft-advanced-primary";
-    foot.append(preview,exportButton);modal.appendChild(foot);
+    const historyButton=document.createElement("button");
+    historyButton.type="button";historyButton.textContent="Historie a porovnání";
+    historyButton.className="craft-advanced-secondary";
+    foot.append(preview,exportButton,historyButton);modal.appendChild(foot);
     const previews=document.createElement("div");
     previews.className="craft-advanced-preview";
     modal.appendChild(previews);
@@ -323,6 +576,34 @@
       selectionBox.replaceChildren();
       const scope=selections.scope.value;
       if(scope==="final")return;
+      if(scope==="imported"){
+        const message=document.createElement("p");
+        message.textContent="Import probíhá pouze ve Vašem prohlížeči. Soubor se nikam neodesílá.";
+        const file=document.createElement("input");file.type="file";file.accept=".json,application/json";
+        file.setAttribute("aria-label","Soubor conversations.json");
+        const picker=document.createElement("select");
+        picker.setAttribute("aria-label","Importovaná konverzace");
+        const refresh=()=>{
+          picker.replaceChildren();
+          for(const entry of importedConversations){
+            const item=document.createElement("option");item.value=entry.id;
+            item.textContent=entry.title+" ("+entry.count+" zpráv)";
+            picker.appendChild(item);
+          }
+          if(activeImportedId)picker.value=activeImportedId;
+        };
+        file.onchange=async()=>{
+          try{
+            const entries=await importConversationFile(file.files?.[0]);
+            message.textContent="Načteno "+entries.length+" konverzací. Vyberte, kterou chcete exportovat.";
+            refresh();
+          }catch(error){message.textContent="Import selhal: "+String(error?.message||error);}
+        };
+        picker.onchange=()=>selectImported(picker.value);
+        selectionBox.append(message,file,picker);
+        refresh();
+        return;
+      }
       const summary=document.createElement("p");
       summary.textContent=scope==="loaded"?
         "Zahrnou se všechny právě načtené odpovědi, nikoli zprávy mimo otevřenou stránku.":
@@ -343,6 +624,8 @@
     const current=()=>normalizeOptions({
       ...Object.fromEntries(Object.entries(selections).map(([k,v])=>[k,v.value])),
       includeArchive:arch.checked,
+      includeTOC:toc.checked,
+      includeSources:sources.checked,
       selectedIds:Array.from(selectionBox.querySelectorAll('input[data-answer]:checked')).map(x=>x.dataset.answer)
     });
     const notice=(message,level="info")=>{
@@ -382,25 +665,108 @@
         fb.srcdoc=data.html;
         a.append(la,fa);b.append(lb,fb);layout.append(a,b);
         previews.append(layout);
+        if(params.previewPdf){
+          const report=document.createElement("section");report.className="craft-real-pages";
+          const caption=document.createElement("strong");
+          caption.textContent="Skutečně vyrenderované PDF (PDFKit)";
+          report.appendChild(caption);
+          const info=document.createElement("p");info.className="craft-advanced-description";
+          info.textContent="Ověřuji skutečné stránky a obsah PDF…";
+          report.appendChild(info);previews.appendChild(report);
+          try{
+            const checked=await params.previewPdf(data);
+            const ratio=typeof checked.textRecall==="number"?
+              ", shoda výrazů "+Math.round(checked.textRecall*100)+" %" : "";
+            info.textContent="Stran: "+checked.pageCount+ratio+
+              (checked.blankPages?.length?", podezřelé prázdné stránky "+checked.blankPages.join(", "):"");
+            const pages=document.createElement("div");pages.className="craft-real-page-gallery";
+            for(const item of checked.thumbnails||[]){
+              const card=document.createElement("figure");
+              const pic=document.createElement("img");
+              pic.src="data:image/jpeg;base64,"+item.jpeg;
+              pic.alt="Skutečná strana PDF "+item.index;
+              const cap=document.createElement("figcaption");cap.textContent="Strana "+item.index;
+              card.append(pic,cap);pages.appendChild(card);
+            }
+            report.appendChild(pages);
+            if(checked.warnings?.length){
+              const warning=document.createElement("p");warning.className="craft-msg-warning";
+              warning.textContent=checked.warnings.join(" ");
+              report.appendChild(warning);
+            }
+          }catch(error){
+            info.textContent="Nativní náhled není dostupný: "+String(error?.message||error)+
+              ". Statický HTML náhled nadále funguje.";
+          }
+        }
       }catch(error){notice(String(error?.message||error),"error");}
       finally{preview.disabled=false;}
+    };
+    historyButton.onclick=async()=>{
+      historyButton.disabled=true;
+      try{
+        const entries=await params.history?.({limit:80}) || [];
+        previews.replaceChildren();
+        const section=document.createElement("section");section.className="craft-history-panel";
+        const head=document.createElement("h3");head.textContent="Lokální verze uložených dokumentů";
+        section.appendChild(head);
+        if(!entries.length){
+          const empty=document.createElement("p");empty.textContent="Historie zatím neobsahuje žádné exporty.";
+          section.appendChild(empty);
+        } else {
+          const previous=document.createElement("select"),latest=document.createElement("select");
+          previous.setAttribute("aria-label","Starší verze");
+          latest.setAttribute("aria-label","Novější verze");
+          for(const [idx,item] of entries.entries()){
+            const label=item.title+" · "+item.kind+" v"+item.version+" · "+item.createdAt;
+            for(const selector of [previous,latest]){
+              const option=document.createElement("option");option.value=item.id;
+              option.textContent=label;selector.appendChild(option);
+            }
+          }
+          if(entries.length>1)previous.selectedIndex=1;
+          const compare=document.createElement("button");
+          compare.type="button";compare.textContent="Porovnat vybrané verze";
+          const output=document.createElement("pre");output.className="craft-history-diff";
+          compare.onclick=async()=>{
+            output.textContent="Porovnávám…";
+            try{
+              const result=await params.compare(previous.value,latest.value);
+              output.textContent="Přidáno ("+result.addedCount+"):\\n"+
+                (result.added||[]).join("\\n")+"\\n\\nOdstraněno ("+result.removedCount+"):\\n"+
+                (result.removed||[]).join("\\n");
+            }catch(error){output.textContent="Nelze porovnat: "+String(error?.message||error);}
+          };
+          const labels=document.createElement("div");labels.className="craft-history-controls";
+          labels.append(previous,latest,compare);section.append(labels,output);
+        }
+        previews.appendChild(section);
+      }catch(error){notice(String(error?.message||error),"error");}
+      finally{historyButton.disabled=false;}
     };
     exportButton.onclick=async()=>{
       exportButton.disabled=true;
       try{
         const data=await prepare();
         if(!data.check.pass)throw new Error("Export nelze dokončit: obsah neprošel kontrolou.");
-        await params.export(data,current());
-        notice("Dokument byl odeslán k uložení. Pokud nebyl nativní můstek dostupný, byl použit záložní režim.", "ok");
+        const completed=await params.export(data,current());
+        notice((Array.isArray(completed)&&completed.length ? completed.join(" · ") : "Dokument byl zpracován.") +
+          " Ověřte nativní validaci a případná upozornění.", "ok");
       }catch(error){notice("Export: "+String(error?.message||error),"error");}
       finally{exportButton.disabled=false;}
     };
     root.addEventListener("click",event=>{if(event.target===root)root.remove();});
     const esc=(event)=>{if(event.key==="Escape"){root.remove();document.removeEventListener("keydown",esc,true);}};
     document.addEventListener("keydown",esc,true);
+    let touchedByUser=false;
+    modal.addEventListener("change",()=>{touchedByUser=true;},true);
+    modal.addEventListener("input",()=>{touchedByUser=true;},true);
     void loadOptions().then(opts=>{
+      if(!root.isConnected || touchedByUser)return;
       for(const [k,v] of Object.entries(selections))v.value=opts[k];
       arch.checked=opts.includeArchive;
+      toc.checked=opts.includeTOC;
+      sources.checked=opts.includeSources;
       setSelectionVisible();
     });
     close.focus();
@@ -410,6 +776,8 @@
   globalThis.CraftExportAdvanced = Object.freeze({
     DEFAULTS, normalizeOptions, storeOptions, loadOptions,
     describeSnapshot, chooseLayout, preflight, themeCss,
-    listAvailableAnswers, sourcesFor, archive, createPanel
+    listAvailableAnswers, sourcesFor, archive, createPanel,
+    redactSnapshot,enhanceSnapshot,csvForTable,
+    importConversationsObject,importConversationFile,importedTitle,selectImported
   });
 })();

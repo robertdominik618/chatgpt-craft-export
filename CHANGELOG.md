@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0 - 2026-12-14
+
+- Renamed the combined export button to ART Šablony; it now opens the professional template panel.
+- Real PDFKit page-preview thumbnails and page-count/text-recall QA (macOS).
+- Local export history, file fingerprints, document version comparison, explicit iCloud Drive destination.
+- Optional text redaction (contacts, IBAN, accounts), self-contained ZIP archive with CSV/media and per-file SHA-256.
+- Source table of contents and reference appendix; eleven ART/report templates with editable accent.
+- User-supplied conversations.json import for locally archived chat history; preserves user/final-assistant text only.
+- Browser PDF rendering restricted by content-security policy; extended OOXML/native validation.
+- Node tests, Python native service tests, Chrome regression and actual WordCraft/PDFKit checks.
+
+
 ## 0.4.0 – 2026-12-14 (ART Craft Export preview)
 
 - Added ART Craft Export advanced settings panel and side-by-side local content/print preview.

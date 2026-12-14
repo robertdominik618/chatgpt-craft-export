@@ -49,7 +49,13 @@ for (const needle of [
   "w:footerReference",
   "craft-wide-table",
   "prepareAdvancedExport",
-  "executeAdvancedExport"
+  "executeAdvancedExport",
+  "ART Šablony",
+  "craft-preview-pdf",
+  "craft-save-archive",
+  "craft-history-compare",
+  "redactSnapshot",
+  "importedTitle"
 ]) {
   if (!source.includes(needle)) {
     throw new Error(`Missing required implementation marker: ${needle}`);

@@ -16,6 +16,8 @@ import traceback
 import zipfile
 import xml.etree.ElementTree as ET
 
+import export_services as extras
+
 HOST_NAME = "cz.urgentsolution.craftexport.pdfcraft"
 PDFCRAFT = pathlib.Path("/Applications/PdfCraft.app/Contents/MacOS/PdfCraft")
 WORDCRAFT_APP = pathlib.Path("/Applications/WordCraft.app")
@@ -60,27 +62,13 @@ def safe_name(value):
     value = re.sub(r"\s+", " ", value).strip().strip(".")
     return (value[:120] or "ChatGPT export")
 
-def unique_docx_path(title):
-    downloads = pathlib.Path.home() / "Downloads"
-    downloads.mkdir(parents=True, exist_ok=True)
-    stem = safe_name(title)
-    candidate = downloads / f"{stem}.docx"
-    i = 2
-    while candidate.exists():
-        candidate = downloads / f"{stem} ({i}).docx"
-        i += 1
-    return candidate
+def unique_docx_path(title, destination="downloads"):
+    return extras.unique_output(title,".docx",destination)
 
-def unique_pdf_path(title):
-    downloads = pathlib.Path.home() / "Downloads"
-    downloads.mkdir(parents=True, exist_ok=True)
-    stem = safe_name(title)
-    candidate = downloads / f"{stem}.pdf"
-    i = 2
-    while candidate.exists():
-        candidate = downloads / f"{stem} ({i}).pdf"
-        i += 1
-    return candidate
+
+def unique_pdf_path(title, destination="downloads"):
+    return extras.unique_output(title,".pdf",destination)
+
 
 def chrome_binary():
     for path in CHROME_CANDIDATES:
@@ -88,8 +76,9 @@ def chrome_binary():
             return path
     raise RuntimeError("No supported Chromium browser found for local PDF rendering")
 
-def render_pdf(html_text, title):
-    out = unique_pdf_path(title)
+def render_pdf(html_text, title, output_path=None, destination="downloads"):
+    out = pathlib.Path(output_path) if output_path else unique_pdf_path(title,destination)
+    out.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="craft-export-pdf-") as td:
         td_path = pathlib.Path(td)
         source = td_path / "document.html"
@@ -195,7 +184,7 @@ def validate_docx_package(path):
     return summary
 
 
-def open_in_wordcraft(title, base64_data):
+def open_in_wordcraft(title, base64_data, destination="downloads"):
     if not WORDCRAFT_APP.exists():
         raise RuntimeError("WordCraft.app is not installed in /Applications")
     if not isinstance(base64_data, str) or not base64_data:
@@ -204,7 +193,7 @@ def open_in_wordcraft(title, base64_data):
         data = base64.b64decode(base64_data, validate=True)
     except Exception as exc:
         raise RuntimeError(f"invalid DOCX payload: {exc}") from exc
-    out = unique_docx_path(title)
+    out = unique_docx_path(title,destination)
     out.write_bytes(data)
     if out.stat().st_size == 0:
         raise RuntimeError("DOCX write failed")
@@ -215,18 +204,58 @@ def open_in_wordcraft(title, base64_data):
     return out, validation
 
 def handle(message):
+    if not isinstance(message,dict):
+        raise RuntimeError("invalid native payload")
     action = message.get("action")
     title = safe_name(message.get("title"))
+    opts = message.get("options") if isinstance(message.get("options"),dict) else {}
+    destination=message.get("destination") or opts.get("destination") or "downloads"
+    source=str(message.get("sourceText") or "")
+    if len(source)>2_000_000:
+        raise RuntimeError("Source text too large")
+    if action == "art.capabilities":
+        return extras.capability_report()
+    if action == "art.history.list":
+        return {"entries":extras.list_history(message.get("limit",30),message.get("title"))}
+    if action == "art.history.compare":
+        return extras.compare_versions(str(message.get("older","")),str(message.get("newer","")))
+    if action == "art.archive.save":
+        return extras.save_archive(title,message.get("base64"),destination,source,opts)
+    if action == "art.pdf.preview":
+        html_text=message.get("html")
+        if not isinstance(html_text,str) or not html_text.strip():
+            raise RuntimeError("empty preview document")
+        if len(html_text)>20_000_000:
+            raise RuntimeError("Preview HTML too large")
+        return extras.preview_pdf(html_text,title,render_pdf,source)
     if action == "wordcraft.open":
-        docx_path, validation = open_in_wordcraft(title, message.get("base64"))
-        return {"path": str(docx_path), "openedInWordCraft": True, "validation": validation}
+        docx_path,validation = open_in_wordcraft(title,message.get("base64"),destination)
+        if source:
+            extracted=extras.document_text({"path":str(docx_path),"kind":"docx"})
+            validation["textRecall"]=extras.text_recall(source,extracted)
+        item=extras.record_export(title,"docx",docx_path,source,validation,opts)
+        return {"path":str(docx_path),"openedInWordCraft":True,"validation":validation,"history":item}
     if action == "pdfcraft.open":
-        html_text = message.get("html")
-        if not isinstance(html_text, str) or not html_text.strip():
+        html_text=message.get("html")
+        if not isinstance(html_text,str) or not html_text.strip():
             raise RuntimeError("empty printable document")
-        pdf_path = render_pdf(html_text, title)
+        if len(html_text)>30_000_000:
+            raise RuntimeError("PDF HTML too large")
+        pdf_path=render_pdf(html_text,title,destination=destination)
+        validation={"bytes":pdf_path.stat().st_size,"pdfHeader":pdf_path.read_bytes()[:4]==b"%PDF"}
+        if not validation["pdfHeader"]:
+            raise RuntimeError("Invalid rendered PDF")
+        try:
+            report=extras.inspect_pdf(pdf_path,max_thumbnails=0)
+            extracted=report.pop("text","")
+            validation["pages"]=report.get("pageCount")
+            validation["blankPages"]=report.get("blankPages",[])
+            validation["textRecall"]=extras.text_recall(source,extracted)
+        except RuntimeError as err:
+            validation["pdfKit"]="Unavailable: "+str(err)[:180]
+        item=extras.record_export(title,"pdf",pdf_path,source,validation,opts)
         open_in_pdfcraft(pdf_path)
-        return {"path": str(pdf_path), "openedInPdfCraft": True}
+        return {"path":str(pdf_path),"openedInPdfCraft":True,"validation":validation,"history":item}
     raise RuntimeError("unsupported action")
 
 def main():

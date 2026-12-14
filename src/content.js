@@ -255,7 +255,12 @@
       clone.querySelectorAll("button,[role='button'],.craft-export-actions,script,style").forEach(el=>el.remove());
       root.appendChild(clone);
     }
-    return {root,media,warnings};
+    const snapshot={root,media,warnings};
+    if (Advanced) {
+      Advanced.redactSnapshot(snapshot,options);
+      Advanced.enhanceSnapshot(snapshot,options);
+    }
+    return snapshot;
   }
 
   function escapeXml(value) {
@@ -509,7 +514,7 @@
       }
 
       const meaningfulChildren = Array.from(node.children).filter((child) =>
-        ["H1","H2","H3","H4","H5","H6","P","PRE","BLOCKQUOTE","TABLE","UL","OL","HR","DIV","SECTION","ARTICLE","FIGURE","FIGCAPTION","IMG","A","SPAN","PICTURE","MAIN","HEADER","FOOTER"].includes(child.tagName)
+        ["H1","H2","H3","H4","H5","H6","P","PRE","BLOCKQUOTE","TABLE","UL","OL","HR","DIV","SECTION","ARTICLE","FIGURE","FIGCAPTION","IMG","A","SPAN","PICTURE","MAIN","HEADER","FOOTER","NAV"].includes(child.tagName)
       );
       if (meaningfulChildren.length) {
         meaningfulChildren.forEach((child) => emit(child, listPrefix));
@@ -641,7 +646,7 @@
 
   async function buildDocxBlob(message, options = {}, sharedSnapshot = null) {
     const {root: clean, media, warnings} = sharedSnapshot || await richSnapshot(message,options);
-    const title = titleFromMessage(message);
+    const title = options.scope === "imported" && Advanced ? Advanced.importedTitle() : titleFromMessage(message);
     const model = Advanced?.describeSnapshot({root:clean,media,warnings},title,options);
     const layout = model ? Advanced.chooseLayout(model,options) : null;
     activeTableWidthTwips = layout?.pageWidthTwips || 9072;
@@ -666,7 +671,8 @@
   </w:body>
 </w:document>`;
 
-    const templateColor = options.template === "analysis" ? "245779" :
+    const templateColor = (options.template||"").startsWith("art-") && /^#[0-9a-f]{6}$/i.test(options.customColor||"") ?
+      options.customColor.slice(1).toUpperCase() : options.template === "analysis" ? "245779" :
       options.template === "presentation" ? "276B67" :
       options.template === "contract" ? "263445" : "203854";
     const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -812,10 +818,11 @@
     });
   }
 
-  function sendWordToNativeBridge(title, blob) {
+  function sendWordToNativeBridge(title, blob, options = {}, sourceText = "") {
     if (!extensionContextAlive()) return Promise.reject(new Error("Extension context invalidated; reload ChatGPT."));
     return blobToBase64(blob).then((base64) => {
-      const payload = { type: "craft-export-word", title, base64 };
+      const payload = {type:"craft-export-word",title,base64,
+        options,destination:options.destination||"downloads",sourceText};
       if (typeof browser !== "undefined" && browser.runtime?.sendMessage) {
         return browser.runtime.sendMessage(payload);
       }
@@ -887,9 +894,10 @@
     iframe.srcdoc = html;
   }
 
-  function sendPdfToNativeBridge(title, html) {
+  function sendPdfToNativeBridge(title, html, options = {}, sourceText = "") {
     if (!extensionContextAlive()) return Promise.reject(new Error("Extension context invalidated; reload ChatGPT."));
-    const payload = { type: "craft-export-pdf", title, html };
+    const payload = {type:"craft-export-pdf",title,html,
+      options,destination:options.destination||"downloads",sourceText};
 
     if (typeof browser !== "undefined" && browser.runtime?.sendMessage) {
       return browser.runtime.sendMessage(payload);
@@ -903,6 +911,21 @@
           return;
         }
         resolve(response);
+      });
+    });
+  }
+
+  function nativeService(type, args = {}) {
+    if(!extensionContextAlive()) return Promise.reject(new Error("Rozšíření bylo znovu načteno. Obnovte kartu ChatGPT."));
+    const payload={type,...args};
+    if(typeof browser !== "undefined" && browser.runtime?.sendMessage){
+      return browser.runtime.sendMessage(payload);
+    }
+    return new Promise((resolve,reject)=>{
+      chrome.runtime.sendMessage(payload,result=>{
+        const error=chrome.runtime.lastError;
+        if(error)reject(new Error(error.message));
+        else resolve(result);
       });
     });
   }
@@ -939,8 +962,23 @@
     const snapshot = sharedSnapshot || await richSnapshot(message,options);
     const {warnings} = snapshot;
     const clean = snapshot.root.cloneNode(true);
+    clean.querySelectorAll("script,iframe,object,embed,form").forEach(el=>el.remove());
+    for(const element of clean.querySelectorAll("*")){
+      for(const attr of Array.from(element.attributes)){
+        if(attr.name.toLowerCase().startsWith("on"))element.removeAttribute(attr.name);
+      }
+    }
+    clean.querySelectorAll("img").forEach(img=>{
+      if(!/^data:image\/(png|jpeg);base64,/i.test(img.getAttribute("src")||"")){
+        img.replaceWith(document.createTextNode("[Obrázek nebylo možné bezpečně vložit]"));
+      }
+    });
+    clean.querySelectorAll("a[href]").forEach(link=>{
+      const href=link.getAttribute("href")||"";
+      if(!/^(https?:|mailto:|#)/i.test(href))link.removeAttribute("href");
+    });
     normalizePrintLayout(clean);
-    const title = titleFromMessage(message);
+    const title = options.scope === "imported" && Advanced ? Advanced.importedTitle() : titleFromMessage(message);
     const model = Advanced?.describeSnapshot(snapshot,title,options);
     const layout = model ? Advanced.chooseLayout(model,options) : null;
     if(warnings.length && !previewOnly){
@@ -1072,7 +1110,7 @@
 `;
 
     const enhancedCss = style + "\n" + (Advanced?.themeCss(model,options,layout) || "");
-    const html = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>${escapeXml(title)}</title><style>${enhancedCss}</style></head><body><main>${clean.innerHTML}</main></body></html>`;
+    const html = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src data:; style-src &apos;unsafe-inline&apos;; font-src &apos;none&apos;;"><title>${escapeXml(title)}</title><style>${enhancedCss}</style></head><body><main>${clean.innerHTML}</main></body></html>`;
 
     if (previewOnly) return {title, html, warnings, model, layout};
 
@@ -1096,7 +1134,7 @@
     if(!Advanced) throw new Error("Pokročilý exportní modul není načten.");
     const settings = Advanced.normalizeOptions(options);
     const snapshot = await richSnapshot(message, settings);
-    const title = titleFromMessage(message);
+    const title = settings.scope === "imported" && Advanced ? Advanced.importedTitle() : titleFromMessage(message);
     const model = Advanced.describeSnapshot(snapshot,title,settings);
     const layout = Advanced.chooseLayout(model,settings);
     const check = Advanced.preflight(model,layout);
@@ -1105,38 +1143,57 @@
   }
 
   async function executeAdvancedExport(data, options) {
-    const settings = Advanced.normalizeOptions(options);
-    if(!data.check?.pass) throw new Error("Předtisková kontrola zamítla neúplný dokument.");
+    const settings=Advanced.normalizeOptions(options);
+    if(!data.check?.pass)throw new Error("Předtisková kontrola zamítla neúplný dokument.");
     const results=[];
-    if(settings.format === "word" || settings.format === "both") {
+    const shouldSaveNative=settings.destination==="icloud";
+    const sourceText=data.model.text;
+    if(settings.format==="word" || settings.format==="both"){
       const docx=await buildDocxBlob(data.message,settings,data.snapshot);
-      const response=await sendWordToNativeBridge(data.title,docx.blob)
+      const response=await sendWordToNativeBridge(data.title,docx.blob,settings,sourceText)
         .catch(error=>({ok:false,error:String(error)}));
-      if(response?.ok && response?.openedInWordCraft) {
-        results.push("DOCX otevřen ve WordCraftu");
+      if(response?.ok && response?.openedInWordCraft){
+        const validation=response.validation||{};
+        results.push("DOCX: WordCraft" +
+          (validation.wordcraft==="Pass" ? " (kontrola OK)" : " (kontrola: "+(validation.wordcraft||"neověřena")+")"));
+        if(typeof validation.textRecall==="number" && validation.textRecall<.90){
+          results.push("Upozornění: DOCX obsahuje pouze "+Math.round(validation.textRecall*100)+" % očekávaných výrazů.");
+        }
       } else {
+        if(shouldSaveNative)throw new Error("iCloud export DOCX selhal: "+String(response?.error||"můstek není dostupný"));
         downloadBlob(docx.blob,data.title+".docx");
-        results.push("DOCX stažen prohlížečem");
+        results.push("DOCX: stažen prohlížečem – bez nativní validace");
       }
     }
-    if(settings.format === "pdf" || settings.format === "both") {
-      const response=await sendPdfToNativeBridge(data.title,data.html)
+    if(settings.format==="pdf" || settings.format==="both"){
+      const response=await sendPdfToNativeBridge(data.title,data.html,settings,sourceText)
         .catch(error=>({ok:false,error:String(error)}));
-      if(response?.ok && response?.openedInPdfCraft) {
-        results.push("PDF otevřen v PdfCraftu");
+      if(response?.ok && response?.openedInPdfCraft){
+        const validation=response.validation||{};
+        results.push("PDF: PdfCraft"+(validation.pages?" ("+validation.pages+" stran)":""));
+        if(typeof validation.textRecall==="number" && validation.textRecall<.90){
+          results.push("Upozornění: PDF obsahuje pouze "+Math.round(validation.textRecall*100)+" % očekávaných výrazů.");
+        }
       } else {
+        if(shouldSaveNative)throw new Error("iCloud export PDF selhal: "+String(response?.error||"můstek není dostupný"));
         printFallback(data.title,data.html);
-        results.push("PDF předáno tiskovému dialogu");
+        results.push("PDF: tiskový dialog, bez nativní validace");
       }
     }
-    if(settings.includeArchive) {
+    if(settings.includeArchive){
       const archived=await Advanced.archive(data.snapshot,data.model,settings);
-      const entries=[
-        {name:"manifest.json",data:JSON.stringify(archived.manifest,null,2)},
-        {name:"document.html",data:archived.html}
-      ];
-      downloadBlob(new Blob([zipStore(entries)],{type:"application/zip"}),data.title+"-ART-archiv.zip");
-      results.push("Kontrolní archiv HTML + JSON");
+      const archiveBlob=new Blob([zipStore(archived.files)],{type:"application/zip"});
+      const b64=await blobToBase64(archiveBlob);
+      const response=await nativeService("craft-save-archive",{
+        title:data.title,base64:b64,sourceText,options:settings,destination:settings.destination
+      }).catch(error=>({ok:false,error:String(error)}));
+      if(response?.ok && response.path){
+        results.push("Kontrolní archiv uložen v "+(settings.destination==="icloud"?"iCloud Drive":"Stažených"));
+      } else {
+        if(shouldSaveNative)throw new Error("iCloud archiv selhal: "+String(response?.error||"můstek není dostupný"));
+        downloadBlob(archiveBlob,data.title+"-ART-archiv.zip");
+        results.push("Kontrolní archiv ZIP stažen prohlížečem");
+      }
     }
     return results;
   }
@@ -1167,7 +1224,29 @@
     if(!Advanced) throw new Error("Pokročilý export není dostupný.");
     return Advanced.createPanel({
       prepare: options=>prepareAdvancedExport(message,options),
-      export: executeAdvancedExport
+      export: executeAdvancedExport,
+      previewPdf: async data => {
+        const response=await nativeService("craft-preview-pdf",{
+          title:data.title,html:data.html,sourceText:data.model.text,options:data.model.options
+        });
+        if(!response?.ok)throw new Error(response?.error||"PDFKit náhled není dostupný");
+        return response;
+      },
+      capabilities: async () => {
+        const response=await nativeService("craft-capabilities");
+        if(!response?.ok)throw new Error(response?.error||"Nativní můstek není dostupný");
+        return response;
+      },
+      history: async query => {
+        const response=await nativeService("craft-history-list",query||{limit:50});
+        if(!response?.ok)throw new Error(response?.error||"Není dostupná historie exportů");
+        return response.entries||[];
+      },
+      compare: async (older,newer) => {
+        const response=await nativeService("craft-history-compare",{older,newer});
+        if(!response?.ok)throw new Error(response?.error||"Nelze porovnat verze");
+        return response;
+      }
     });
   }
 
@@ -1187,8 +1266,8 @@
     button.setAttribute("data-craft-kind", kind);
     button.removeAttribute("title");
     button.setAttribute("data-craft-tooltip", tooltip);
-    if(kind === "both" || kind === "options") {
-      button.textContent = kind === "both" ? "DOCX + PDF" : "⚙";
+    if(kind === "templates") {
+      button.textContent = "ART Šablony";
     } else button.innerHTML = `${icon(kind)}<span class="craft-export-label">${escapeXml(label)}</span>`;
     actionHandlers.set(button, onClick);
     return button;
@@ -1449,17 +1528,12 @@
       }
     });
 
-    const bothButton=makeButton("both","DOCX + PDF",
-      "Vytvořit oba dokumenty ze stejného obsahu.",()=> {
-        void runQuickExport(message,"both")
-          .catch(error=>alert("Export obou formátů: "+String(error?.message||error)));
-      });
-    const optionsButton=makeButton("options","Nastavení exportu",
-      "Šablona, režim, rozsah, náhled a kontrola sazby.",()=> {
+    const templatesButton=makeButton("templates","ART Šablony",
+      "Šablony ART, oba formáty, náhled, archivace a kontrola dokumentu.",()=> {
         try{ showAdvancedPanel(message); }
-        catch(error){ alert("Nastavení exportu: "+String(error?.message||error)); }
+        catch(error){ alert("ART Šablony: "+String(error?.message||error)); }
       });
-    actions.append(wordDivider, wordButton, pdfDivider, pdfButton, bothButton, optionsButton);
+    actions.append(wordDivider, wordButton, pdfDivider, pdfButton, templatesButton);
 
     const adobe = findAdobePdfAction(message);
     if (adobe?.parentElement && nativeRow.contains(adobe.parentElement) && safeInsertAfter(adobe.parentElement, actions)) {
