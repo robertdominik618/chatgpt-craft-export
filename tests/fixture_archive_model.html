@@ -1,0 +1,29 @@
+<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>ART archive QA</title></head>
+<body><pre id="result">PENDING</pre>
+<script src="../src/advanced.js"></script>
+<script>
+(async()=>{
+ try {
+  const root=document.createElement("section");
+  root.innerHTML="<h1>ARCHIV – kontrolní zpráva</h1><p>Úplný text 14. 12. 2026 a částka 100 000 Kč.</p>"+
+    "<img alt='Obrázek' width='1' height='1' data-craft-image-id='1' src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg=='>";
+  const media=[{id:1,width:1,height:1,data:root.querySelector("img").src}];
+  const snapshot={root,media,warnings:[]};
+  const api=window.CraftExportAdvanced;
+  const options=api.normalizeOptions({template:"analysis",format:"both",includeArchive:true});
+  const model=api.describeSnapshot(snapshot,"ART archiv test",options);
+  const layout=api.chooseLayout(model,options);
+  const check=api.preflight(model,layout);
+  const saved=await api.archive(snapshot,model,options);
+  document.getElementById("result").textContent="ARCHIVE_TEST="+JSON.stringify({
+    check:check.pass,
+    language:saved.manifest.language,
+    sha256:saved.manifest.sha256Text,
+    text:saved.manifest.text,
+    images:saved.manifest.media.length,
+    htmlHasInlineMedia:saved.html.includes("data:image/png;base64"),
+    sourceModel:saved.manifest.schema
+  });
+ }catch(error){document.getElementById("result").textContent="ERROR="+String(error.stack||error);}
+})();
+</script></body></html>

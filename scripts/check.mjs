@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 const root = resolve(import.meta.dirname, "..");
 const required = [
   "src/content.js",
+  "src/advanced.js",
   "src/content.css",
   "manifests/chromium.json",
   "manifests/firefox.json",
@@ -46,7 +47,9 @@ for (const needle of [
   "rIdLink",
   "figcaption",
   "w:footerReference",
-  "craft-wide-table"
+  "craft-wide-table",
+  "prepareAdvancedExport",
+  "executeAdvancedExport"
 ]) {
   if (!source.includes(needle)) {
     throw new Error(`Missing required implementation marker: ${needle}`);
@@ -56,7 +59,15 @@ for (const needle of [
 if (source.includes('w:ascii="Aptos"')) throw new Error("Old unavailable Aptos font must not be used.");
 console.log("Static checks passed.");
 
-for (const file of ["src/content.js", "src/background.js"]) {
+for (const file of ["src/content.js", "src/advanced.js", "src/background.js"]) {
   execFileSync(process.execPath, ["--check", resolve(root, file)], { stdio: "inherit" });
 }
 console.log("JavaScript syntax checks passed.");
+
+for (const browser of ["chromium","firefox"]) {
+  const manifest = JSON.parse(await readFile(resolve(root, "manifests", browser+".json"), "utf8"));
+  if(!manifest.content_scripts.some(item=>item.js.join(",")==="advanced.js,content.js")){
+    throw new Error("Missing advanced script registration in "+browser);
+  }
+  if(!manifest.permissions.includes("storage"))throw new Error("Missing storage permission in "+browser);
+}

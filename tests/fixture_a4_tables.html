@@ -43,6 +43,7 @@ sendMessage:(payload,cb)=>{
 <p>Podrobnosti jsou v <a href="https://example.org/smlouva?rok=2027&amp;typ=byt"><strong>podkladu nájemní smlouvy</strong></a>. Závěrečná doporučení a podpisy smluvních stran.</p>
 </div><div class="turn-action-controls"><button>Copy</button></div></article>
 <pre id="result">PENDING</pre><textarea id="docxpayload"></textarea><textarea id="pdfpayload"></textarea>
+<script src="../src/advanced.js"></script>
 <script src="../src/content.js"></script><script>
 setTimeout(()=>{const w=document.querySelector('[data-craft-kind="word"]'),p=document.querySelector('[data-craft-kind="pdf"]');if(!w||!p){document.querySelector("#result").textContent="BUTTONS_NOT_FOUND";return;}w.click();p.click();},600);
 setTimeout(()=>{document.querySelector("#result").textContent="CRAFT_A4_RESULT="+JSON.stringify({word:window.wordResult||null,pdf:window.pdfResult||null});document.getElementById("docxpayload").textContent=window.__docxBase64||"";document.getElementById("pdfpayload").textContent=window.__pdfBase64||"";},5200);

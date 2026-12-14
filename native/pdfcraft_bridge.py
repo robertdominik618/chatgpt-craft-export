@@ -13,6 +13,8 @@ import sys
 import tempfile
 import time
 import traceback
+import zipfile
+import xml.etree.ElementTree as ET
 
 HOST_NAME = "cz.urgentsolution.craftexport.pdfcraft"
 PDFCRAFT = pathlib.Path("/Applications/PdfCraft.app/Contents/MacOS/PdfCraft")
@@ -139,6 +141,60 @@ def open_in_pdfcraft(pdf_path):
 
 
 
+def validate_docx_package(path):
+    """Check OOXML package integrity before opening or reporting success."""
+    required = {
+        "[Content_Types].xml",
+        "_rels/.rels",
+        "word/document.xml",
+        "word/_rels/document.xml.rels",
+        "word/styles.xml",
+    }
+    with zipfile.ZipFile(path, "r") as package:
+        names = set(package.namelist())
+        if not required.issubset(names):
+            raise RuntimeError("DOCX missing required OOXML parts")
+        if package.testzip() is not None:
+            raise RuntimeError("DOCX has a damaged ZIP entry")
+        root = ET.fromstring(package.read("word/document.xml"))
+        rel_root = ET.fromstring(package.read("word/_rels/document.xml.rels"))
+        ET.fromstring(package.read("[Content_Types].xml"))
+        image_rels = 0
+        for rel in rel_root:
+            target = rel.attrib.get("Target","")
+            rel_type = rel.attrib.get("Type","")
+            if rel_type.endswith("/image"):
+                image_rels += 1
+                if ("word/" + target) not in names:
+                    raise RuntimeError("DOCX has missing image relationship: " + target)
+        W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+        words = sum(len(t.text or "") for t in root.iter(W+"t"))
+        if words == 0:
+            raise RuntimeError("DOCX does not contain any text")
+        summary = {"package":"valid","textCharacters":words,"images":image_rels}
+
+    cli = pathlib.Path("/Applications/WordCraft.app/Contents/MacOS/wordcraft-cli")
+    if cli.exists():
+        try:
+            result = subprocess.run(
+                [str(cli),"validate",str(path),"--json"],
+                check=False,capture_output=True,text=True,timeout=20
+            )
+            if result.returncode == 0:
+                assessment = json.loads(result.stdout)
+                if assessment.get("verdict") == "Pass":
+                    summary["wordcraft"] = "Pass"
+                else:
+                    summary["wordcraft"] = assessment.get("verdict","Not verified")
+            else:
+                summary["wordcraft"] = "Unavailable"
+                log("WordCraft validation unavailable: " + result.stderr[-350:])
+        except (OSError,ValueError,subprocess.TimeoutExpired) as exc:
+            summary["wordcraft"] = "Unavailable"
+            log("WordCraft validation skipped: " + str(exc))
+    return summary
+
+
 def open_in_wordcraft(title, base64_data):
     if not WORDCRAFT_APP.exists():
         raise RuntimeError("WordCraft.app is not installed in /Applications")
@@ -152,17 +208,18 @@ def open_in_wordcraft(title, base64_data):
     out.write_bytes(data)
     if out.stat().st_size == 0:
         raise RuntimeError("DOCX write failed")
+    validation = validate_docx_package(out)
     subprocess.run(["/usr/bin/open", "-b", "ai.storyteller.wordcraft", str(out)], check=True)
     subprocess.run(["/usr/bin/open", "-b", "ai.storyteller.wordcraft"], check=True)
     subprocess.run(["/usr/bin/osascript", "-e", 'tell application id "ai.storyteller.wordcraft" to activate'], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return out
+    return out, validation
 
 def handle(message):
     action = message.get("action")
     title = safe_name(message.get("title"))
     if action == "wordcraft.open":
-        docx_path = open_in_wordcraft(title, message.get("base64"))
-        return {"path": str(docx_path), "openedInWordCraft": True}
+        docx_path, validation = open_in_wordcraft(title, message.get("base64"))
+        return {"path": str(docx_path), "openedInWordCraft": True, "validation": validation}
     if action == "pdfcraft.open":
         html_text = message.get("html")
         if not isinstance(html_text, str) or not html_text.strip():
