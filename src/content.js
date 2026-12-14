@@ -844,6 +844,9 @@
       el.style.removeProperty("width");
       el.style.removeProperty("min-width");
       el.style.removeProperty("max-width");
+      el.style.removeProperty("height");
+      el.style.removeProperty("min-height");
+      el.style.removeProperty("max-height");
       if (el.matches("table,thead,tbody,tfoot,tr,th,td")) {
         el.style.removeProperty("white-space");
         el.removeAttribute("width");
@@ -932,6 +935,9 @@
       pre { padding: 9pt; white-space: pre-wrap !important; overflow-wrap: anywhere !important;
         background: #f3f5f7; border-radius: 2mm; font-size: 8.5pt; }
       code { font-family: Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+      .craft-export-document :is(article,main,section,div,p,table,thead,tbody,tfoot,tr,th,td,figure) {
+        height: auto !important; min-height: 0 !important; max-height: none !important;
+      }
       table, .craft-export-document table {
         display: table !important;
         width: 100% !important;
