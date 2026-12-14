@@ -836,8 +836,29 @@
     });
   }
 
+  function normalizePrintLayout(root) {
+    // The source is a wide on-screen React layout. Its inline computed widths
+    // are not suitable for a 160 mm A4 print column.
+    const blocks="article,main,section,div,p,h1,h2,h3,h4,h5,h6,blockquote,table,thead,tbody,tfoot,tr,th,td,ul,ol,li,figure";
+    for (const el of root.querySelectorAll(blocks)) {
+      el.style.removeProperty("width");
+      el.style.removeProperty("min-width");
+      el.style.removeProperty("max-width");
+      if (el.matches("table,thead,tbody,tfoot,tr,th,td")) {
+        el.style.removeProperty("white-space");
+        el.removeAttribute("width");
+      }
+    }
+    for (const child of root.children) {
+      child.style.setProperty("width","100%");
+      child.style.setProperty("min-width","0");
+      child.style.setProperty("max-width","100%");
+    }
+  }
+
   async function openPdfPrintView(message) {
     const {root: clean, warnings} = await richSnapshot(message);
+    normalizePrintLayout(clean);
     if(warnings.length){
       console.warn("[Craft Export] PDF image warnings",warnings);
       alert("Upozornění: některé obrázky nebo grafy nelze převést úplně. Podrobnosti jsou v konzoli.");
@@ -876,6 +897,10 @@
       }
       main { width: 100%; max-width: 100%; margin: 0; padding: 0; }
       .craft-export-document { width: 100% !important; min-width: 0 !important; max-width: 100% !important; }
+      .craft-export-document > * { width: 100% !important; min-width: 0 !important; max-width: 100% !important; }
+      .craft-export-document :is(article,main,section,div,p,blockquote,table,figure) {
+        max-width: 100% !important; min-width: 0 !important;
+      }
       h1,h2,h3,h4 { color: #203854 !important; font-family: Aptos, Arial, sans-serif !important;
         font-weight: 700 !important; text-align: left !important; break-after: avoid-page; page-break-after: avoid; }
       h1 { font-size: 16pt !important; line-height: 1.2 !important; margin: 0 0 9pt !important; }
