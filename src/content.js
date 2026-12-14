@@ -254,6 +254,7 @@
     const props = [];
     if (options.bold) props.push("<w:b/>");
     if (options.italic) props.push("<w:i/>");
+    if (options.sizeHalfPoints) props.push('<w:sz w:val="'+Math.max(12,Math.round(options.sizeHalfPoints))+'"/>');
     if (options.code) {
       props.push('<w:rFonts w:ascii="Menlo" w:hAnsi="Menlo"/>');
       props.push('<w:shd w:val="clear" w:color="auto" w:fill="F3F4F6"/>');
@@ -289,12 +290,13 @@
   }
 
   let activeDocMedia = new Map();
+  let activeCellImageWidthPx = null;
 
   function drawingRun(node) {
     const id = Number(node.getAttribute("data-craft-image-id") || 0);
     const media = activeDocMedia.get(id);
     if (!media) return textRun(node.getAttribute("alt") || "[obrázek]");
-    const ratio = Math.min(1, 520 / media.width);
+    const ratio = Math.min(1, Math.min(520,activeCellImageWidthPx || 520) / media.width);
     const cx = Math.round(media.width * ratio * 9525);
     const cy = Math.round(media.height * ratio * 9525);
     const alt = escapeXml(node.getAttribute("alt") || "Obrázek");
@@ -324,21 +326,79 @@
       .join("");
   }
 
+  // A4 portrait: 210 mm width with 25 mm margins gives a 160 mm/9072 twip text area.
+  function tableRows(table) {
+    return Array.from(table.querySelectorAll("tr")).filter(r => r.closest("table") === table);
+  }
+
+  function tableColumnCount(rows) {
+    return Math.max(1, ...rows.map(row =>
+      Array.from(row.children).filter(el => /^(TD|TH)$/.test(el.tagName))
+        .reduce((acc, cell) => acc + Math.max(1, Number(cell.getAttribute("colspan") || 1)), 0)
+    ));
+  }
+
+  function tableColumnWidths(rows, count, target=9072) {
+    const weights=Array(count).fill(1);
+    for (const row of rows.slice(0,5)) {
+      let col=0;
+      for (const cell of Array.from(row.children).filter(el=>/^(TD|TH)$/.test(el.tagName))) {
+        const span=Math.max(1,Number(cell.getAttribute("colspan")||1));
+        const value=(cell.textContent||"").trim();
+        const numeric=/^[\d\s.,\u00a0−+%€$Kč]+$/u.test(value);
+        const estimate=numeric?0.9:Math.min(2.6,Math.max(0.85,Math.sqrt(value.length+1)/4.3));
+        const rawWidth=parseFloat(cell.style.width);
+        const suggested=Number.isFinite(rawWidth)&&rawWidth>10
+          ?Math.min(3.2,Math.max(0.75,rawWidth/(115*span)))
+          :estimate;
+        for(let k=col;k<Math.min(col+span,count);k++) weights[k]=Math.max(weights[k],suggested);
+        col+=span;
+      }
+    }
+    const total=weights.reduce((a,b)=>a+b,0);
+    const widths=weights.map(w=>Math.max(1,Math.floor(target*w/total)));
+    widths[widths.length-1]+=target-widths.reduce((a,b)=>a+b,0);
+    return widths;
+  }
+
   function tableXml(table) {
-    const rows = Array.from(table.querySelectorAll(":scope > thead > tr, :scope > tbody > tr, :scope > tr"));
+    const rows=tableRows(table);
     if (!rows.length) return paragraphXml(table);
-    const body = rows.map((row) => {
-      const cells = Array.from(row.children).filter((el) => /^(TD|TH)$/.test(el.tagName));
-      const cellXml = cells.map((cell) => {
-        const isHeader = cell.tagName === "TH";
-        const content = inlineRuns(cell, { bold: isHeader }) || textRun(" ");
-        const span = Math.max(1,Number(cell.getAttribute("colspan")||1));
-        const cellProperties = '<w:tcW w:w="2400" w:type="dxa"/>' + (span>1 ? '<w:gridSpan w:val="' + span + '"/>' : '');
-        return '<w:tc><w:tcPr>' + cellProperties + '</w:tcPr><w:p>' + content + '</w:p></w:tc>';
+    const n=tableColumnCount(rows);
+    const widths=tableColumnWidths(rows,n);
+    const fontSize=n>=9?14:n>=7?15:n>=5?17:19;
+    const margin=n>=7?55:85;
+    const edges=(side,width)=>'<w:'+side+' w:w="'+width+'" w:type="dxa"/>';
+    const grid=widths.map(width=>'<w:gridCol w:w="'+width+'"/>').join("");
+    const border=(side,color,size=4)=>'<w:'+side+' w:val="single" w:sz="'+size+'" w:color="'+color+'"/>';
+    const borderXml='<w:tblBorders>'+["top","left","bottom","right"].map(x=>border(x,"CBD5DF")).join("")+border("insideH","DFE4E9",3)+border("insideV","DFE4E9",3)+'</w:tblBorders>';
+    const tblPr='<w:tblW w:w="9072" w:type="dxa"/><w:tblInd w:w="0" w:type="dxa"/><w:tblLayout w:type="fixed"/>'+
+      '<w:tblCellMar>'+edges("top",65)+edges("bottom",65)+edges("left",margin)+edges("right",margin)+'</w:tblCellMar>'+borderXml;
+    const body=rows.map((row,rowIndex)=>{
+      const isHeaderRow=Boolean(row.closest("thead"))||(rowIndex===0 && rows.length>1);
+      let col=0;
+      const rendered=Array.from(row.children).filter(el=>/^(TD|TH)$/.test(el.tagName)).map(cell=>{
+        const span=Math.max(1,Math.min(n-col,Number(cell.getAttribute("colspan")||1)));
+        const width=widths.slice(col,col+span).reduce((a,b)=>a+b,0);
+        col+=span;
+        const isHeader=isHeaderRow||cell.tagName==="TH";
+        const numeric=/^[\s\d.,\u00a0−+%€$Kč]+$/u.test((cell.textContent||"").trim());
+        const bg=isHeader?"E8EEF4":rowIndex%2===0?"FFFFFF":"F7F9FB";
+        const tcPr='<w:tcW w:w="'+width+'" w:type="dxa"/>'+
+          (span>1?'<w:gridSpan w:val="'+span+'"/>':"")+
+          '<w:shd w:val="clear" w:color="auto" w:fill="'+bg+'"/><w:vAlign w:val="center"/>';
+        const old=activeCellImageWidthPx;
+        activeCellImageWidthPx=Math.max(24,(width-2*margin)*96/1440);
+        const content=inlineRuns(cell,{bold:isHeader,sizeHalfPoints:fontSize})||textRun(" ",{sizeHalfPoints:fontSize});
+        activeCellImageWidthPx=old;
+        const pPr='<w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>'+
+          (numeric&&!isHeader?'<w:jc w:val="right"/>':"")+'</w:pPr>';
+        return '<w:tc><w:tcPr>'+tcPr+'</w:tcPr><w:p>'+pPr+content+'</w:p></w:tc>';
       }).join("");
-      return `<w:tr>${cellXml}</w:tr>`;
+      const trPr='<w:trPr><w:cantSplit/>'+(isHeaderRow?'<w:tblHeader w:val="true"/>':"")+'</w:trPr>';
+      return '<w:tr>'+trPr+rendered+'</w:tr>';
     }).join("");
-    return `<w:tbl><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="4" w:color="D1D5DB"/><w:left w:val="single" w:sz="4" w:color="D1D5DB"/><w:bottom w:val="single" w:sz="4" w:color="D1D5DB"/><w:right w:val="single" w:sz="4" w:color="D1D5DB"/><w:insideH w:val="single" w:sz="4" w:color="E5E7EB"/><w:insideV w:val="single" w:sz="4" w:color="E5E7EB"/></w:tblBorders></w:tblPr><w:tblGrid/>${body}</w:tbl>`;
+    return '<w:tbl><w:tblPr>'+tblPr+'</w:tblPr><w:tblGrid>'+grid+'</w:tblGrid>'+body+'</w:tbl>';
   }
 
   function blockXml(root) {
