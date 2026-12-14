@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.3 – 2026-12-14
+
+- ART Šablony button now uses the real colored seven-circle ART Seed of Life geometry and ART 300/700 palette from the user-provided 2026-12-10 vector source and color manual.
+- Replaced custom settings drawing with a classic eight-tooth, stroke-only outline gear using currentColor.
+- Added reusable compact vector source assets, preserved accessible button labels and light/dark theme behavior.
+- Added browser test of colors, circle count, gear shape/fill, accessibility and toolbar rendering.
+- No changes to exported DOCX/PDF content, templates or Native Messaging.
+
+
 ## 0.5.2 – 2026-12-14
 
 - Redesigned ART Šablony → Náhled a kontrola as a compact, separate preview mode.

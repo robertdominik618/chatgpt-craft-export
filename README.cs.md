@@ -20,6 +20,16 @@ odpověď bez automatické archivace dalších zpráv.
 Kompletní popis, omezení a přehled testů:
 [ART Craft Export 0.4.0](docs/ART_CRAFT_EXPORT_040.md).
 
+## ART Šablony 0.5.3 – barevný Seed of Life a obrysové nastavení
+
+Tlačítko **ART Šablony** nyní zobrazuje naši sedmikruhovou
+vícebarevnou značku Seed of Life z původní identity ART.
+Vedle něj je **klasické obrysové ozubené kolečko ⚙** bez výplně.
+Barvy a geometrie vycházejí z vektorového podkladu, nikoli
+z náhodně vygenerovaného loga.
+
+[Popis ikon a zdrojové SVG](docs/ART_CRAFT_EXPORT_053.md).
+
 ## ART Šablony 0.5.2 – kompaktní Náhled a kontrola
 
 Náhled nyní otevře vlastní kompaktní zobrazení bez vnitřních

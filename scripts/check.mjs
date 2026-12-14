@@ -91,3 +91,33 @@ for (const part of [
   if (!gallerySource.includes(part)) throw new Error("Missing visual gallery feature: " + part);
 }
 console.log("ART template gallery static checks passed.");
+
+const seedSvg = await readFile(resolve(root, "assets/brand/art-seed-of-life-toolbar.svg"), "utf8");
+const gearSvg = await readFile(resolve(root, "assets/brand/settings-outline.svg"), "utf8");
+const artColors = [
+  "#F2A5B5", "#F3CBAB", "#F6EEA2",
+  "#B3EFAE", "#A7D5F4", "#BCB6F0", "#D5B0EB"
+];
+if ((seedSvg.match(/data-art=/g) || []).length !== 7) {
+  throw new Error("Seed of Life must contain 7 original ART circles");
+}
+for (const color of artColors) {
+  if (!seedSvg.includes(color) || !source.includes(color)) {
+    throw new Error("Missing canonical ART Seed of Life palette color: "+color);
+  }
+}
+if (!gearSvg.includes('fill="none"') || !gearSvg.includes('stroke="currentColor"')) {
+  throw new Error("Settings gear must remain a stroke-only outline");
+}
+for (const marker of [
+  "ART_SEED_OF_LIFE_ICON",
+  "ART_SETTINGS_OUTLINE_ICON",
+  "craft-export-toolbar-svg--seed",
+  "craft-export-toolbar-svg--outline"
+]) {
+  const css = await readFile(resolve(root,"src/content.css"),"utf8");
+  if (!source.includes(marker) && !css.includes(marker)) {
+    throw new Error("Missing ART toolbar brand icon: "+marker);
+  }
+}
+console.log("ART Seed of Life / outline gear brand checks passed.");

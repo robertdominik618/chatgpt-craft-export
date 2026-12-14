@@ -210,7 +210,7 @@
 }
 .craft-export-toolbar-svg {
   width: 18px !important; height: 18px !important; min-width: 18px !important;
-  flex: none !important; stroke: currentColor !important; pointer-events: none !important;
+  flex: none !important; pointer-events: none !important;
 }
 .craft-advanced-modal [hidden] { display: none !important; }
 .craft-template-tabs {
@@ -646,4 +646,24 @@
   overflow: hidden !important;
   align-items: center !important;
   padding: 12px !important;
+}
+
+/* ART Seed of Life: real ART 300/700 palette, seven overlapping circles.
+   Keep the colorful individual circle strokes; do not overwrite with currentColor. */
+.craft-export-toolbar-svg--seed {
+  width: 21px !important;
+  height: 21px !important;
+  min-width: 21px !important;
+  fill: none !important;
+  stroke: none !important;
+  overflow: visible;
+  filter: drop-shadow(0 0.3px 0.4px rgba(25, 24, 32, 0.22));
+}
+/* Classic 8-tooth outlined settings icon; no fill in any mode. */
+.craft-export-toolbar-svg--outline {
+  stroke: currentColor !important;
+  fill: none !important;
+  stroke-width: 1.65;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
