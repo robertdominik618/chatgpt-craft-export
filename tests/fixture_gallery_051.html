@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>ART Šablony 0.5.1 – vizuální galerie a nastavení</title>
+<style>
+ body { font-family: Arial, sans-serif; background: #f6f7f9; color:#1e293b; }
+ article { width:900px; margin:18px auto;padding:18px;border-radius:12px;background:#fff; }
+ .turn-action-controls {display:flex;gap:8px;align-items:center;}
+ .turn-action-controls button {padding:8px;}
+</style>
+<script>
+window.chrome = {
+ i18n:{getMessage:key=>key},
+ runtime:{
+   id:"art-gallery-test",
+   getURL:()=> "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==",
+   sendMessage:(payload,callback)=>{
+     window.__sent=window.__sent||[];
+     window.__sent.push(payload);
+     callback({ok:true,openedInWordCraft:true,openedInPdfCraft:true});
+   }
+ },
+ storage:{local:{
+   get:()=>Promise.resolve({craftExportOptions:{template:"report",format:"both",mode:"hybrid",scope:"final",orientation:"auto",customColor:"#203854"}}),
+   set:async payload=>{window.__stored=payload;}
+ }}
+};
+window.addEventListener("error",event=>window.__qaError=String(event.message));
+</script>
+<link rel="stylesheet" href="../src/content.css">
+</head>
+<body>
+<article data-talvt-turn-state="complete">
+ <div data-message-id="final-1" data-markdown-text-style="assistant-message">
+  <h1>ART Units – zpráva o správě nemovitostí</h1>
+  <p>Dokument obsahuje tabulky, čísla a odbornou zprávu.</p>
+  <table><thead><tr><th>Účetnictví</th><th>Náklady</th><th>Plán</th></tr></thead>
+  <tbody><tr><td>Oprava fasády</td><td>200 000 Kč</td><td>2027</td></tr></tbody></table>
+ </div>
+ <div class="turn-action-controls"><button>Copy</button></div>
+</article>
+<pre id="qaResult">PENDING</pre>
+<script src="../src/advanced.js"></script>
+<script src="../src/content.js"></script>
+<script>
+setTimeout(()=>{
+ try {
+  const toolbar = document.querySelector(".craft-export-actions");
+  const templateButton = toolbar?.querySelector('[data-craft-kind="templates"]');
+  const gearButton = toolbar?.querySelector('[data-craft-kind="settings"]');
+  if(!templateButton || !gearButton) throw new Error("Missing ART templates or gear toolbar button");
+  if(templateButton.textContent.trim()!=="ART Šablony") throw new Error("Wrong template button name");
+  if(gearButton.getAttribute("aria-label")!=="Nastavení ART Šablony") throw new Error("Gear aria-label invalid");
+  const view=new URLSearchParams(location.search).get("view")||"settings";
+  (view==="gallery" ? templateButton : gearButton).click();
+  const dialog=document.querySelector(".craft-advanced-modal");
+  if(!dialog)throw new Error("Dialog did not open");
+  const cards=[...dialog.querySelectorAll(".craft-template-card")];
+  if(cards.length!==11)throw new Error("Expected 11 template cards, got "+cards.length);
+  const settingsVisible=!dialog.querySelector(".craft-advanced-fields").hidden;
+  const display=getComputedStyle(dialog.querySelector(".craft-template-gallery")).display;
+  const before=cards.find(x=>x.dataset.template==="report").getAttribute("aria-pressed");
+  const units=cards.find(x=>x.dataset.template==="art-units");
+  units.click();
+  const selectedTemplate=dialog.querySelector('[data-option="template"]').value;
+  const color=dialog.querySelector('[data-option="customColor"]').value;
+  const selected=units.getAttribute("aria-pressed");
+  const previewColor=units.querySelector(".craft-template-page").style.getPropertyValue("--craft-template-accent");
+  const mode=dialog.dataset.view;
+  const result={view,mode,templateButton:templateButton.textContent.trim(),
+    hasGear:!!gearButton.querySelector("svg"),
+    cards:cards.length,settingsVisible,display,
+    selectedTemplate,color,selected,previewColor,
+    previousDeselected:cards.find(x=>x.dataset.template==="report").getAttribute("aria-pressed")==="false",
+    hasPreview:!!units.querySelector(".craft-template-page"),
+    hasContractPreview:!!dialog.querySelector('[data-template="contract"] .craft-mini-signatures'),
+    hasAnalysisPreview:!!dialog.querySelector('[data-template="analysis"] .craft-mini-chart'),
+    hasPicsPreview:!!dialog.querySelector('[data-template="art-pics"] .craft-mini-mosaic'),
+    hasKidsPreview:!!dialog.querySelector('[data-template="art-kids"] .craft-mini-calendar'),
+    filterCount:dialog.querySelectorAll(".craft-template-filter").length,
+    error:window.__qaError||""};
+  document.querySelector("#qaResult").textContent="GALLERY_RESULT="+JSON.stringify(result);
+ }catch(error){document.querySelector("#qaResult").textContent="GALLERY_ERROR="+String(error.stack||error);}
+},750);
+</script>
+</body></html>

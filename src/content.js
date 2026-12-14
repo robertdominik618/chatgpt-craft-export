@@ -1220,7 +1220,7 @@
     return await executeAdvancedExport(data,settings);
   }
 
-  function showAdvancedPanel(message) {
+  function showAdvancedPanel(message, initialView = "templates") {
     if(!Advanced) throw new Error("Pokročilý export není dostupný.");
     return Advanced.createPanel({
       prepare: options=>prepareAdvancedExport(message,options),
@@ -1247,7 +1247,7 @@
         if(!response?.ok)throw new Error(response?.error||"Nelze porovnat verze");
         return response;
       }
-    });
+    }, initialView);
   }
 
   function icon(kind) {
@@ -1266,9 +1266,15 @@
     button.setAttribute("data-craft-kind", kind);
     button.removeAttribute("title");
     button.setAttribute("data-craft-tooltip", tooltip);
-    if(kind === "templates") {
-      button.textContent = "ART Šablony";
-    } else button.innerHTML = `${icon(kind)}<span class="craft-export-label">${escapeXml(label)}</span>`;
+    if (kind === "templates") {
+      button.classList.add("craft-export-button--templates");
+      button.innerHTML = '<svg class="craft-export-toolbar-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="craft-export-label">ART Šablony</span>';
+    } else if (kind === "settings") {
+      button.classList.add("craft-export-button--settings");
+      button.innerHTML = '<svg class="craft-export-toolbar-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 13.6 5l2.7.5 2.1-1 2.3 2.3-1 2.1.5 2.7 2.2 1.6-2.2 1.6-.5 2.7 1 2.1-2.3 2.3-2.1-1-2.7.5-1.6 2.2-1.6-2.2-2.7-.5-2.1 1-2.3-2.3 1-2.1-.5-2.7L2.8 12l2.2-1.6.5-2.7-1-2.1 2.3-2.3 2.1 1 2.7-.5z"/><circle cx="12" cy="12" r="3.1"/></svg>';
+    } else {
+      button.innerHTML = icon(kind) + '<span class="craft-export-label">' + escapeXml(label) + '</span>';
+    }
     actionHandlers.set(button, onClick);
     return button;
   }
@@ -1341,8 +1347,9 @@
     const rect = button.getBoundingClientRect();
     tooltip.style.left = `${rect.left + rect.width / 2}px`;
     tooltip.style.top = `${rect.bottom + 10}px`;
-    tooltip.style.width = `${Math.round(rect.width)}px`;
-    tooltip.style.maxWidth = `${Math.round(rect.width)}px`;
+    tooltip.style.width = "max-content";
+    tooltip.style.minWidth = "150px";
+    tooltip.style.maxWidth = "250px";
     tooltip.classList.add("craft-export-hover-tooltip--visible");
 
     requestAnimationFrame(() => {
@@ -1529,11 +1536,16 @@
     });
 
     const templatesButton=makeButton("templates","ART Šablony",
-      "Šablony ART, oba formáty, náhled, archivace a kontrola dokumentu.",()=> {
-        try{ showAdvancedPanel(message); }
+      "Otevřít vizuální galerii dokumentových šablon ART.",()=> {
+        try{ showAdvancedPanel(message,"templates"); }
         catch(error){ alert("ART Šablony: "+String(error?.message||error)); }
       });
-    actions.append(wordDivider, wordButton, pdfDivider, pdfButton, templatesButton);
+    const settingsButton=makeButton("settings","Nastavení ART Šablony",
+      "Nastavení exportu, výběr šablon s miniaturami a předvolby.",()=> {
+        try{ showAdvancedPanel(message,"settings"); }
+        catch(error){ alert("Nastavení ART Šablony: "+String(error?.message||error)); }
+      });
+    actions.append(wordDivider, wordButton, pdfDivider, pdfButton, templatesButton, settingsButton);
 
     const adobe = findAdobePdfAction(message);
     if (adobe?.parentElement && nativeRow.contains(adobe.parentElement) && safeInsertAfter(adobe.parentElement, actions)) {
