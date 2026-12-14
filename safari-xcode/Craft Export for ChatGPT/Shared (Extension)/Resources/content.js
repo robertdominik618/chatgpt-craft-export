@@ -1,12 +1,30 @@
 (() => {
   "use strict";
 
-  const ASSISTANT_SELECTOR = '[data-message-author-role="assistant"]';
+  const ASSISTANT_SELECTOR = '[data-markdown-text-style="assistant-message"]';
   const ACTION_CLASS = "craft-export-actions";
   const BUTTON_CLASS = "craft-export-button";
   const INJECTED_ATTR = "data-craft-export-injected";
+  const INSTANCE_ATTR = "data-craft-export-active-instance";
+  const INSTANCE_ID = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const actionHandlers = new WeakMap();
+  let hoverTooltip = null;
+  let domObserver = null;
 
   const browserApi = typeof browser !== "undefined" ? browser : chrome;
+  document.documentElement.setAttribute(INSTANCE_ATTR, INSTANCE_ID);
+
+  function isActiveInstance() {
+    return document.documentElement.getAttribute(INSTANCE_ATTR) === INSTANCE_ID;
+  }
+
+  function extensionContextAlive() {
+    try {
+      return Boolean(browserApi?.runtime?.id);
+    } catch {
+      return false;
+    }
+  }
 
   function msg(key, fallback) {
     try {
@@ -23,6 +41,30 @@
     pdfTooltip: msg("pdfTooltip", "Open a clean print view for saving as PDF and opening in PdfCraft.")
   };
 
+  function clearCraftUi() {
+    document.querySelectorAll(`.${ACTION_CLASS}, .craft-export-hover-tooltip`).forEach((node) => node.remove());
+    document.querySelectorAll(`[${INJECTED_ATTR}]`).forEach((node) => node.removeAttribute(INJECTED_ATTR));
+    hoverTooltip = null;
+  }
+
+  function retireInvalidatedContext() {
+    try {
+      domObserver?.disconnect();
+    } catch {
+      // Best-effort cleanup only.
+    }
+    domObserver = null;
+    clearCraftUi();
+  }
+
+  function isInvalidatedContextError(error) {
+    return /extension context invalidated|context invalidated/i.test(String(error?.message || error || ""));
+  }
+
+  // A freshly reinjected content script replaces UI left by an older invalidated
+  // extension context. This makes extension Reload self-healing on open ChatGPT tabs.
+  clearCraftUi();
+
   function sanitizeFilename(input) {
     const cleaned = (input || "chatgpt-response")
       .replace(/[\\/:*?"<>|\u0000-\u001F]/g, " ")
@@ -33,15 +75,161 @@
   }
 
   function titleFromMessage(message) {
+    const turn = message.closest("[data-talvt-turn-state]") || message.closest("article");
+    const prompt = turn?.querySelector('[data-user-message-bubble="true"]')
+      || turn?.querySelector('[data-content-search-unit-key$=":user"]');
+    const promptText = normalizeText(prompt?.textContent || "");
+    if (promptText) return sanitizeFilename(promptText);
+
     const heading = message.querySelector("h1,h2,h3");
     const source = heading?.textContent || message.textContent || "ChatGPT response";
     return sanitizeFilename(source);
   }
 
+  // ChatGPT may split an answer into several assistant-message blocks.
+  // Collect the entire final response, rather than a single progress fragment.
+  function responseNodes(message) {
+    const row = findNativeActionRow(message);
+    const scope = row?.closest("[data-talvt-turn-state]") ||
+      row?.closest("article") ||
+      message.closest("[data-talvt-turn-state]") ||
+      message.closest("article");
+    if (!scope || !scope.contains(message)) return [message];
+    const candidates = Array.from(scope.querySelectorAll(ASSISTANT_SELECTOR))
+      .filter(el => !el.closest('[data-user-message-bubble="true"]'))
+      .filter(el => !el.closest('[data-content-search-unit-key$=":user"]'));
+    const top = candidates.filter(el => !candidates.some(other => other !== el && other.contains(el)));
+    return top.some(el => el === message || el.contains(message)) ? top : [message];
+  }
+
   function cleanClone(message) {
-    const clone = message.cloneNode(true);
-    clone.querySelectorAll("button,svg,[role='button'],.craft-export-actions").forEach((node) => node.remove());
-    return clone;
+    const result = document.createElement("div");
+    result.className = "craft-export-document";
+    for (const part of responseNodes(message)) {
+      const cloned = part.cloneNode(true);
+      cloned.querySelectorAll("button,[role='button'],.craft-export-actions,script").forEach(el => el.remove());
+      result.appendChild(cloned);
+    }
+    return result;
+  }
+
+  function copySnapshotStyles(source, clone) {
+    const properties = [
+      "color","background-color","font-family","font-size","font-weight","font-style",
+      "line-height","text-align","text-decoration","border","border-radius",
+      "padding","margin","display","gap","grid-template-columns","flex-direction",
+      "flex-wrap","align-items","justify-content","width","max-width",
+      "height","object-fit","white-space","overflow-wrap"
+    ];
+    try {
+      const css = getComputedStyle(source);
+      clone.setAttribute("style",properties.map(key => {
+        const val=css.getPropertyValue(key);
+        return val ? key + ":" + val + ";" : "";
+      }).join(""));
+    } catch { /* detached nodes do not have computed style */ }
+  }
+
+  async function richSnapshot(message) {
+    const root = document.createElement("div");
+    root.className="craft-export-document";
+    const media=[]; const warnings=[];
+    for(const source of responseNodes(message)) {
+      const clone=source.cloneNode(true);
+      const originals=[source,...source.querySelectorAll("*")];
+      const copies=[clone,...clone.querySelectorAll("*")];
+      const tasks=[];
+      for(let i=0;i<originals.length;i++){
+        const original=originals[i], copy=copies[i];
+        if(!(original instanceof Element)||!copy)continue;
+        copySnapshotStyles(original,copy);
+        const tag=original.tagName.toLowerCase();
+        if(!["img","svg","canvas"].includes(tag))continue;
+        if(original.closest("button,[role='button'],.craft-export-actions"))continue;
+        tasks.push((async()=>{
+          let data=null;
+          const rect=original.getBoundingClientRect();
+          const w=Math.min(1600,Math.max(30,Math.round(rect.width||480)));
+          const h=Math.min(1400,Math.max(30,Math.round(rect.height||260)));
+          try{
+            if(tag==="canvas") data=original.toDataURL("image/png");
+            else if(tag==="img") {
+              try{
+                const c=document.createElement("canvas");
+                const scale=Math.min(1,1800/(original.naturalWidth||w));
+                c.width=Math.max(1,Math.round((original.naturalWidth||w)*scale));
+                c.height=Math.max(1,Math.round((original.naturalHeight||h)*scale));
+                c.getContext("2d").drawImage(original,0,0,c.width,c.height);
+                data=c.toDataURL("image/png");
+              }catch {
+                const url=original.currentSrc||original.src;
+                if(url){
+                  const response=await fetch(url,{credentials:"include"});
+                  if(response.ok){
+                    const blob=await response.blob();
+                    if(blob.type.startsWith("image/")){
+                      const objectUrl=URL.createObjectURL(blob);
+                      try {
+                        const loaded=new Image();
+                        await new Promise((resolve,reject)=>{loaded.onload=resolve;loaded.onerror=reject;loaded.src=objectUrl;});
+                        const c=document.createElement("canvas");
+                        const scale=Math.min(1,1800/loaded.naturalWidth);
+                        c.width=Math.round(loaded.naturalWidth*scale);c.height=Math.round(loaded.naturalHeight*scale);
+                        c.getContext("2d").drawImage(loaded,0,0,c.width,c.height);
+                        data=c.toDataURL("image/png");
+                      }finally{URL.revokeObjectURL(objectUrl);}
+                    }
+                  }
+                }
+              }
+            }else if(tag==="svg"){
+              const svg=original.cloneNode(true);
+              svg.setAttribute("xmlns","http://www.w3.org/2000/svg");
+              svg.setAttribute("width",String(w));svg.setAttribute("height",String(h));
+              const svga=[original,...original.querySelectorAll("*")];
+              const svgb=[svg,...svg.querySelectorAll("*")];
+              for(let j=0;j<svga.length;j++){
+                const st=getComputedStyle(svga[j]);
+                const embedded=["fill","stroke","stroke-width","opacity","font-family","font-size","font-weight","color"]
+                  .map(key=>key+":"+st.getPropertyValue(key)+";").join("");
+                svgb[j].setAttribute("style",(svgb[j].getAttribute("style")||"")+";"+embedded);
+              }
+              const xml=new XMLSerializer().serializeToString(svg);
+              const url=URL.createObjectURL(new Blob([xml],{type:"image/svg+xml;charset=utf-8"}));
+              try{
+                const im=new Image();
+                await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=reject;im.src=url;});
+                const c=document.createElement("canvas");
+                const scale=Math.min(2,2400/w);
+                c.width=Math.round(w*scale);c.height=Math.round(h*scale);
+                c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+                data=c.toDataURL("image/png");
+              }finally{URL.revokeObjectURL(url);}
+            }
+          }catch(error){warnings.push(tag+": "+String(error?.message||error));}
+          if(data && /^data:image\/(png|jpeg|jpg);base64,/i.test(data)){
+            const id=media.length+1;
+            media.push({id,data,width:w,height:h});
+            const image=document.createElement("img");
+            image.src=data;image.setAttribute("data-craft-image-id",String(id));
+            image.alt=original.getAttribute("alt")||"Obrázek, graf nebo diagram";
+            image.style.cssText="display:block;max-width:100%;height:auto;width:"+w+"px;";
+            copy.replaceWith(image);
+          }else if(tag!=="img"){
+            const p=document.createElement("p");
+            p.textContent="[Graf nebo diagram nelze bezpečně převést]";
+            copy.replaceWith(p);warnings.push("Unconverted "+tag);
+          }else{
+            copy.setAttribute("src",original.currentSrc||original.src||"");
+            warnings.push("Image cannot be embedded in DOCX: "+(original.currentSrc||original.src));
+          }
+        })());
+      }
+      await Promise.all(tasks);
+      clone.querySelectorAll("button,[role='button'],.craft-export-actions,script,style").forEach(el=>el.remove());
+      root.appendChild(clone);
+    }
+    return {root,media,warnings};
   }
 
   function escapeXml(value) {
@@ -85,6 +273,7 @@
     if (tag === "em" || tag === "i") next.italic = true;
     if (tag === "code") next.code = true;
 
+    if (tag === "img") return drawingRun(node);
     if (tag === "br") {
       return "<w:r><w:br/></w:r>";
     }
@@ -97,6 +286,26 @@
     }
 
     return Array.from(node.childNodes).map((child) => inlineRuns(child, next)).join("");
+  }
+
+  let activeDocMedia = new Map();
+
+  function drawingRun(node) {
+    const id = Number(node.getAttribute("data-craft-image-id") || 0);
+    const media = activeDocMedia.get(id);
+    if (!media) return textRun(node.getAttribute("alt") || "[obrázek]");
+    const ratio = Math.min(1, 520 / media.width);
+    const cx = Math.round(media.width * ratio * 9525);
+    const cy = Math.round(media.height * ratio * 9525);
+    const alt = escapeXml(node.getAttribute("alt") || "Obrázek");
+    return '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">' +
+      '<wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:docPr id="' + id + '" name="Image ' + id + '" descr="' + alt + '"/>' +
+      '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+      '<pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="Image ' + id + '"/><pic:cNvPicPr/></pic:nvPicPr>' +
+      '<pic:blipFill><a:blip r:embed="rIdImage' + id + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
+      '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm>' +
+      '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>' +
+      '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
   }
 
   function paragraphXml(node, style = null, prefix = "") {
@@ -122,8 +331,10 @@
       const cells = Array.from(row.children).filter((el) => /^(TD|TH)$/.test(el.tagName));
       const cellXml = cells.map((cell) => {
         const isHeader = cell.tagName === "TH";
-        const content = textRun(normalizeText(cell.textContent) || " ", { bold: isHeader });
-        return `<w:tc><w:tcPr><w:tcW w:w="2400" w:type="dxa"/></w:tcPr><w:p>${content}</w:p></w:tc>`;
+        const content = inlineRuns(cell, { bold: isHeader }) || textRun(" ");
+        const span = Math.max(1,Number(cell.getAttribute("colspan")||1));
+        const cellProperties = '<w:tcW w:w="2400" w:type="dxa"/>' + (span>1 ? '<w:gridSpan w:val="' + span + '"/>' : '');
+        return '<w:tc><w:tcPr>' + cellProperties + '</w:tcPr><w:p>' + content + '</w:p></w:tc>';
       }).join("");
       return `<w:tr>${cellXml}</w:tr>`;
     }).join("");
@@ -141,6 +352,10 @@
       if (/^h[1-6]$/.test(tag)) {
         const level = Math.min(Number(tag[1]), 3);
         blocks.push(paragraphXml(node, `Heading${level}`));
+        return;
+      }
+      if (tag === "img") {
+        blocks.push('<w:p>' + drawingRun(node) + '</w:p>');
         return;
       }
       if (tag === "p") {
@@ -172,7 +387,7 @@
       }
 
       const meaningfulChildren = Array.from(node.children).filter((child) =>
-        ["H1","H2","H3","H4","H5","H6","P","PRE","BLOCKQUOTE","TABLE","UL","OL","HR","DIV","SECTION"].includes(child.tagName)
+        ["H1","H2","H3","H4","H5","H6","P","PRE","BLOCKQUOTE","TABLE","UL","OL","HR","DIV","SECTION","ARTICLE","FIGURE","IMG","MAIN","HEADER","FOOTER"].includes(child.tagName)
       );
       if (meaningfulChildren.length) {
         meaningfulChildren.forEach((child) => emit(child, listPrefix));
@@ -302,14 +517,16 @@
     return concatBytes([...localParts, central, end]);
   }
 
-  function buildDocxBlob(message) {
-    const clean = cleanClone(message);
-    const title = titleFromMessage(clean);
+  async function buildDocxBlob(message) {
+    const {root: clean, media, warnings} = await richSnapshot(message);
+    activeDocMedia = new Map(media.map(item => [item.id,item]));
+    const title = titleFromMessage(message);
     const body = blockXml(clean);
+    activeDocMedia = new Map();
     const created = new Date().toISOString();
 
     const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
   <w:body>
     ${body}
     <w:sectPr>
@@ -347,6 +564,9 @@
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
+  <Default Extension="png" ContentType="image/png"/>
+  <Default Extension="jpeg" ContentType="image/jpeg"/>
+  <Default Extension="jpg" ContentType="image/jpeg"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
   <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
   <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
@@ -375,6 +595,7 @@
         data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  ${media.map(item => '<Relationship Id="rIdImage' + item.id + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image' + item.id + '.' + (item.data.startsWith("data:image/jpeg") ? "jpeg" : "png") + '"/>').join("")}
 </Relationships>`
       },
       {
@@ -397,10 +618,19 @@
       }
     ];
 
+    for (const item of media) {
+      const base64 = item.data.slice(item.data.indexOf(",")+1);
+      const binary = atob(base64);
+      const data = Uint8Array.from(binary, c=>c.charCodeAt(0));
+      entries.push({
+        name: "word/media/image" + item.id + (item.data.startsWith("data:image/jpeg") ? ".jpeg" : ".png"),
+        data
+      });
+    }
     const bytes = zipStore(entries);
     return {
       blob: new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }),
-      title
+      title, warnings
     };
   }
 
@@ -416,14 +646,124 @@
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
 
-  function openPdfPrintView(message) {
-    const clean = cleanClone(message);
-    const title = titleFromMessage(clean);
-    const popup = window.open("", "_blank", "noopener,noreferrer");
-    if (!popup) {
-      alert("The browser blocked the print window. Please allow pop-ups for chatgpt.com and try again.");
-      return;
+  function blobToBase64(blob) {
+    return blob.arrayBuffer().then((buffer) => {
+      const bytes = new Uint8Array(buffer);
+      let binary = "";
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    });
+  }
+
+  function sendWordToNativeBridge(title, blob) {
+    if (!extensionContextAlive()) return Promise.reject(new Error("Extension context invalidated; reload ChatGPT."));
+    return blobToBase64(blob).then((base64) => {
+      const payload = { type: "craft-export-word", title, base64 };
+      if (typeof browser !== "undefined" && browser.runtime?.sendMessage) {
+        return browser.runtime.sendMessage(payload);
+      }
+      return new Promise((resolve, reject) => {
+        chrome.runtime.sendMessage(payload, (response) => {
+          const error = chrome.runtime.lastError;
+          if (error) {
+            reject(new Error(error.message));
+            return;
+          }
+          resolve(response);
+        });
+      });
+    });
+  }
+
+  async function openWordCraftOrDownload(message) {
+    const { blob, title, warnings } = await buildDocxBlob(message);
+    if(warnings.length){
+      console.warn("[Craft Export] DOCX image warnings",warnings);
+      alert("Upozornění: některé obrázky nebo grafy nelze převést úplně. Dokument může obsahovat náhradní popisky. Podrobnosti jsou v konzoli.");
     }
+    sendWordToNativeBridge(title, blob)
+      .then((response) => {
+        if (response?.ok && response?.openedInWordCraft) return;
+        console.warn("[Craft Export] WordCraft bridge unavailable", response);
+        downloadBlob(blob, `${title}.docx`);
+      })
+      .catch((error) => {
+        if (isInvalidatedContextError(error)) {
+          retireInvalidatedContext();
+          return;
+        }
+        console.warn("[Craft Export] WordCraft bridge failed; downloading DOCX", error);
+        downloadBlob(blob, `${title}.docx`);
+      });
+  }
+  function printFallback(title, html) {
+    const iframe = document.createElement("iframe");
+    iframe.className = "craft-export-print-frame";
+    iframe.setAttribute("aria-hidden", "true");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "1px";
+    iframe.style.height = "1px";
+    iframe.style.border = "0";
+    iframe.style.opacity = "0";
+    iframe.style.pointerEvents = "none";
+
+    iframe.addEventListener("load", () => {
+      try {
+        const win = iframe.contentWindow;
+        if (!win) throw new Error("Print frame unavailable");
+        win.document.title = title;
+        setTimeout(() => {
+          win.focus();
+          win.print();
+          setTimeout(() => iframe.remove(), 1500);
+        }, 150);
+      } catch (error) {
+        iframe.remove();
+        console.error("[Craft Export] PDF fallback print failed", error);
+        alert("PDF export failed. Please try again.");
+      }
+    }, { once: true });
+
+    document.body.appendChild(iframe);
+    iframe.srcdoc = html;
+  }
+
+  function sendPdfToNativeBridge(title, html) {
+    if (!extensionContextAlive()) return Promise.reject(new Error("Extension context invalidated; reload ChatGPT."));
+    const payload = { type: "craft-export-pdf", title, html };
+
+    if (typeof browser !== "undefined" && browser.runtime?.sendMessage) {
+      return browser.runtime.sendMessage(payload);
+    }
+
+    return new Promise((resolve, reject) => {
+      chrome.runtime.sendMessage(payload, (response) => {
+        const error = chrome.runtime.lastError;
+        if (error) {
+          reject(new Error(error.message));
+          return;
+        }
+        resolve(response);
+      });
+    });
+  }
+
+  async function openPdfPrintView(message) {
+    const {root: clean, warnings} = await richSnapshot(message);
+    if(warnings.length){
+      console.warn("[Craft Export] PDF image warnings",warnings);
+      alert("Upozornění: některé obrázky nebo grafy nelze převést úplně. Podrobnosti jsou v konzoli.");
+    }
+    clean.querySelectorAll("img").forEach((img) => {
+      img.removeAttribute("srcset");
+      img.removeAttribute("loading");
+    });
+    const title = titleFromMessage(message);
 
     const style = `
       :root { color-scheme: light; }
@@ -443,6 +783,11 @@
       blockquote { margin-left: 0; padding-left: 16px; border-left: 3px solid #d1d5db; color: #4b5563; }
       table { width: 100%; border-collapse: collapse; }
       th,td { border: 1px solid #d1d5db; padding: 8px 10px; vertical-align: top; }
+      img,svg,canvas { max-width: 100%; height: auto; }
+      tr,figure,img,svg { break-inside: avoid; page-break-inside: avoid; }
+      td,th { overflow-wrap: anywhere; }
+      .craft-export-document { max-width: 100%; }
+      @media print { .craft-export-document { width: auto!important; max-width: 100%!important; } }
       a { color: inherit; text-decoration: underline; }
       .craft-print-meta { margin-bottom: 28px; padding-bottom: 16px; border-bottom: 1px solid #e5e7eb; color: #6b7280; font-size: 12px; }
       @page { size: A4; margin: 18mm; }
@@ -452,16 +797,30 @@
       }
     `;
 
-    popup.document.open();
-    popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeXml(title)}</title><style>${style}</style></head><body><main><div class="craft-print-meta">Exported from ChatGPT with Craft Export for ChatGPT</div>${clean.innerHTML}</main><script>window.addEventListener("load",()=>setTimeout(()=>window.print(),120));<\/script></body></html>`);
-    popup.document.close();
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeXml(title)}</title><style>${style}</style></head><body><main><div class="craft-print-meta">Exported from ChatGPT with Craft Export for ChatGPT</div>${clean.innerHTML}</main></body></html>`;
+
+    sendPdfToNativeBridge(title, html)
+      .then((response) => {
+        if (response?.ok && response?.openedInPdfCraft) return;
+        console.warn("[Craft Export] PdfCraft bridge unavailable", response);
+        printFallback(title, html);
+      })
+      .catch((error) => {
+        if (isInvalidatedContextError(error)) {
+          retireInvalidatedContext();
+          return;
+        }
+        console.warn("[Craft Export] PdfCraft bridge failed; using browser print", error);
+        printFallback(title, html);
+      });
   }
 
   function icon(kind) {
-    if (kind === "word") {
-      return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.75h10.5L19 7.25V20.25H5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M15.5 3.75v3.5H19M7.8 10.2l1.45 5.3 1.55-4.15 1.55 4.15 1.45-5.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-    }
-    return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.75h10.5L19 7.25V20.25H5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M15.5 3.75v3.5H19M8 15.6v-5h2a1.5 1.5 0 0 1 0 3H8m5-3h1.5a2 2 0 0 1 0 4H13z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    const src = kind === "word"
+      ? browserApi.runtime.getURL("assets/apps/wordcraft-32.png")
+      : browserApi.runtime.getURL("assets/apps/pdfcraft-32.png");
+    const alt = kind === "word" ? "WordCraft" : "PdfCraft";
+    return `<img class="craft-export-app-icon" src="${src}" alt="${alt}" width="20" height="20">`;
   }
 
   function makeButton(kind, label, tooltip, onClick) {
@@ -469,15 +828,136 @@
     button.type = "button";
     button.className = BUTTON_CLASS;
     button.setAttribute("aria-label", label);
-    button.title = tooltip;
-    button.innerHTML = `${icon(kind)}<span>${escapeXml(label)}</span>`;
-    button.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      onClick();
-    });
+    button.setAttribute("data-craft-kind", kind);
+    button.removeAttribute("title");
+    button.setAttribute("data-craft-tooltip", tooltip);
+    button.innerHTML = `${icon(kind)}<span class="craft-export-label">${escapeXml(label)}</span>`;
+    actionHandlers.set(button, onClick);
     return button;
   }
+
+  function runCraftAction(button, event) {
+    const handler = actionHandlers.get(button);
+    if (!handler) return;
+
+    const now = Date.now();
+    const lastRun = Number(button.dataset.craftLastRun || 0);
+    if (now - lastRun < 1200) return;
+    button.dataset.craftLastRun = String(now);
+
+    event?.preventDefault();
+    event?.stopImmediatePropagation();
+    button.classList.add("craft-export-button--active");
+    setTimeout(() => button.classList.remove("craft-export-button--active"), 350);
+
+    try {
+      handler();
+    } catch (error) {
+      console.error("[Craft Export] action failed", error);
+    }
+  }
+
+  function craftButtonFromEvent(event) {
+    const node = event.target instanceof Element ? event.target.closest(`.${BUTTON_CLASS}`) : null;
+    return node instanceof HTMLButtonElement ? node : null;
+  }
+
+  // Run on pointerdown, before ChatGPT/React can replace the toolbar node between
+  // pointerdown and click. A click fallback keeps keyboard activation accessible.
+  window.addEventListener("pointerdown", (event) => {
+    if (!isActiveInstance()) return;
+    const button = craftButtonFromEvent(event);
+    if (!button) return;
+    runCraftAction(button, event);
+  }, true);
+
+  window.addEventListener("click", (event) => {
+    if (!isActiveInstance()) return;
+    const button = craftButtonFromEvent(event);
+    if (!button) return;
+    runCraftAction(button, event);
+  }, true);
+
+  window.addEventListener("keydown", (event) => {
+    if (!isActiveInstance()) return;
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const button = craftButtonFromEvent(event);
+    if (!button) return;
+    runCraftAction(button, event);
+  }, true);
+
+  function ensureHoverTooltip() {
+    if (hoverTooltip?.isConnected) return hoverTooltip;
+    hoverTooltip = document.createElement("div");
+    hoverTooltip.className = "craft-export-hover-tooltip";
+    hoverTooltip.setAttribute("role", "tooltip");
+    document.body.appendChild(hoverTooltip);
+    return hoverTooltip;
+  }
+
+  function showCraftHover(button) {
+    const tooltip = ensureHoverTooltip();
+    const text = button.getAttribute("data-craft-tooltip") || button.getAttribute("aria-label") || "";
+    tooltip.textContent = text;
+    button.classList.add("craft-export-button--hover");
+
+    const rect = button.getBoundingClientRect();
+    tooltip.style.left = `${rect.left + rect.width / 2}px`;
+    tooltip.style.top = `${rect.bottom + 10}px`;
+    tooltip.style.width = `${Math.round(rect.width)}px`;
+    tooltip.style.maxWidth = `${Math.round(rect.width)}px`;
+    tooltip.classList.add("craft-export-hover-tooltip--visible");
+
+    requestAnimationFrame(() => {
+      const tr = tooltip.getBoundingClientRect();
+      const pad = 10;
+      let x = rect.left + rect.width / 2;
+      if (tr.left < pad) x += pad - tr.left;
+      if (tr.right > window.innerWidth - pad) x -= tr.right - (window.innerWidth - pad);
+      tooltip.style.left = `${x}px`;
+    });
+  }
+
+  function hideCraftHover(button) {
+    button?.classList.remove("craft-export-button--hover");
+    hoverTooltip?.classList.remove("craft-export-hover-tooltip--visible");
+  }
+
+  let hoveredCraftButton = null;
+
+  window.addEventListener("pointermove", (event) => {
+    if (!isActiveInstance()) return;
+    const button = craftButtonFromEvent(event);
+    if (button === hoveredCraftButton) return;
+
+    if (hoveredCraftButton) hideCraftHover(hoveredCraftButton);
+    hoveredCraftButton = button;
+
+    if (button) {
+      showCraftHover(button);
+    } else {
+      hoverTooltip?.classList.remove("craft-export-hover-tooltip--visible");
+    }
+  }, true);
+
+  window.addEventListener("pointerleave", () => {
+    if (!isActiveInstance()) return;
+    if (hoveredCraftButton) hideCraftHover(hoveredCraftButton);
+    hoveredCraftButton = null;
+    hoverTooltip?.classList.remove("craft-export-hover-tooltip--visible");
+  }, true);
+
+  window.addEventListener("focusin", (event) => {
+    if (!isActiveInstance()) return;
+    const button = craftButtonFromEvent(event);
+    if (button) showCraftHover(button);
+  }, true);
+
+  window.addEventListener("focusout", (event) => {
+    if (!isActiveInstance()) return;
+    const button = craftButtonFromEvent(event);
+    if (button) hideCraftHover(button);
+  }, true);
 
   function scoreActionBarCandidate(element) {
     const buttons = element.querySelectorAll(":scope > button, :scope > div > button");
@@ -488,65 +968,156 @@
     return score;
   }
 
-  function findActionBar(message) {
-    const article = message.closest("article") || message.parentElement?.parentElement || message.parentElement;
+  function findAdobePdfAction(message) {
+    const article = message.closest("[data-talvt-turn-state]") || message.closest("article") || message.parentElement?.parentElement || message.parentElement;
     if (!article) return null;
 
-    const candidates = Array.from(article.querySelectorAll("div")).filter((div) => {
-      const buttons = div.querySelectorAll(":scope > button, :scope > div > button");
-      return buttons.length >= 2 && div.getBoundingClientRect().height < 80;
-    });
+    const adobeLabels = [
+      "Převést do PDF",
+      "Převést chat na PDF",
+      "Convert to PDF",
+      "Convert chat to PDF"
+    ];
 
-    candidates.sort((a, b) => scoreActionBarCandidate(b) - scoreActionBarCandidate(a));
-    return candidates[0] || null;
+    const explicitAdobe = article.querySelector(".acrobat-chatgpt-response-convert-btn");
+    if (explicitAdobe) return explicitAdobe;
+
+    const candidates = Array.from(article.querySelectorAll("button,[role='button'],a"))
+      .filter((el) => !el.closest(".craft-export-actions"));
+
+    return candidates.find((el) => {
+      const text = (el.textContent || "").replace(/\s+/g, " ").trim();
+      const aria = (el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
+      const title = (el.getAttribute("title") || "").replace(/\s+/g, " ").trim();
+      return adobeLabels.some((label) => text === label || aria === label || title === label);
+    }) || null;
   }
 
+  function findNativeActionRow(message) {
+    if (!(message instanceof Element)) return null;
+
+    // Walk outward from the assistant message and stop at the first container
+    // that owns a response action row. This selects the assistant toolbar, not
+    // the user-message toolbar that may exist higher in the same turn.
+    let node = message.parentElement;
+    for (let depth = 0; node && depth < 10; depth += 1, node = node.parentElement) {
+      const rows = Array.from(node.querySelectorAll(":scope > .turn-action-controls, :scope > * > .turn-action-controls"));
+      if (rows.length === 1) return rows[0];
+    }
+
+    return null;
+  }
+
+  function safeInsertAfter(anchor, node) {
+    if (!(anchor instanceof Element) || !(node instanceof Element)) return false;
+    const parent = anchor.parentNode;
+    if (!(parent instanceof Node)) return false;
+    if (node === anchor || node === parent || node.contains(parent) || anchor.contains(node)) return false;
+
+    try {
+      if (node.parentNode !== parent || node.previousSibling !== anchor) {
+        parent.insertBefore(node, anchor.nextSibling);
+      }
+      return true;
+    } catch (error) {
+      console.warn("[Craft Export] toolbar placement skipped", error);
+      return false;
+    }
+  }
   function injectForMessage(message) {
     if (!(message instanceof Element)) return;
-    if (message.getAttribute(INJECTED_ATTR) === "true") return;
 
-    const actionBar = findActionBar(message);
-    const host = actionBar || message.parentElement;
-    if (!host) return;
+    const article = message.closest("[data-talvt-turn-state]") || message.closest("article") || message.parentElement?.parentElement || message.parentElement;
+    if (!article) return;
 
-    if (host.querySelector(`.${ACTION_CLASS}`)) {
+    const nativeRow = findNativeActionRow(message);
+    const existing = article.querySelector(`.${ACTION_CLASS}[data-craft-export-for="assistant"]`);
+
+    // If there is no genuine ChatGPT response toolbar, this is an intermediate
+    // status/progress/tool surface rather than a final exportable response.
+    if (!nativeRow) {
+      existing?.remove();
+      message.removeAttribute(INJECTED_ATTR);
+      return;
+    }
+
+    if (existing && !nativeRow.contains(existing)) {
+      existing.remove();
+    } else if (existing) {
+      const adobe = findAdobePdfAction(message);
+      const adobeGroup = adobe?.parentElement;
+      if (adobeGroup && nativeRow.contains(adobeGroup)) {
+        safeInsertAfter(adobeGroup, existing);
+      }
       message.setAttribute(INJECTED_ATTR, "true");
       return;
     }
 
-    const actions = document.createElement("div");
+    const actions = document.createElement("span");
     actions.className = ACTION_CLASS;
+    actions.setAttribute("data-craft-export-for", "assistant");
+    actions.setAttribute("role", "group");
+    actions.setAttribute("aria-label", "Craft export actions");
 
-    actions.append(
-      makeButton("word", labels.word, labels.wordTooltip, () => {
-        try {
-          const { blob, title } = buildDocxBlob(message);
-          downloadBlob(blob, `${title}.docx`);
-        } catch (error) {
-          console.error("[Craft Export] DOCX export failed", error);
-          alert("DOCX export failed. Please refresh ChatGPT and try again.");
-        }
-      }),
-      makeButton("pdf", labels.pdf, labels.pdfTooltip, () => {
-        try {
-          openPdfPrintView(message);
-        } catch (error) {
-          console.error("[Craft Export] PDF print view failed", error);
-          alert("PDF export failed. Please refresh ChatGPT and try again.");
-        }
-      })
-    );
+    const wordDivider = document.createElement("span");
+    wordDivider.className = "craft-export-divider";
+    wordDivider.setAttribute("aria-hidden", "true");
 
-    host.appendChild(actions);
+    const pdfDivider = document.createElement("span");
+    pdfDivider.className = "craft-export-divider";
+    pdfDivider.setAttribute("aria-hidden", "true");
+
+    const wordButton = makeButton("word", labels.word, labels.wordTooltip, () => {
+      try {
+        void openWordCraftOrDownload(message).catch(error => {
+          console.error("[Craft Export] DOCX export failed",error);
+          alert("DOCX export failed: " + String(error?.message||error));
+        });
+      } catch (error) {
+        console.error("[Craft Export] DOCX export failed", error);
+        alert("DOCX export failed. Please refresh ChatGPT and try again.");
+      }
+    });
+
+    const pdfButton = makeButton("pdf", labels.pdf, labels.pdfTooltip, () => {
+      try {
+        void openPdfPrintView(message).catch(error => {
+          console.error("[Craft Export] PDF export failed",error);
+          alert("PDF export failed: " + String(error?.message||error));
+        });
+      } catch (error) {
+        console.error("[Craft Export] PDF export failed", error);
+        alert("PDF export failed. Please refresh ChatGPT and try again.");
+      }
+    });
+
+    actions.append(wordDivider, wordButton, pdfDivider, pdfButton);
+
+    const adobe = findAdobePdfAction(message);
+    if (adobe?.parentElement && nativeRow.contains(adobe.parentElement) && safeInsertAfter(adobe.parentElement, actions)) {
+      message.setAttribute(INJECTED_ATTR, "true");
+      return;
+    }
+
+    nativeRow.appendChild(actions);
     message.setAttribute(INJECTED_ATTR, "true");
   }
 
   function scan() {
+    if (!isActiveInstance()) return;
+    document.querySelectorAll(`.${ACTION_CLASS}`).forEach((node) => {
+      if (!node.closest(".turn-action-controls")) node.remove();
+    });
     document.querySelectorAll(ASSISTANT_SELECTOR).forEach(injectForMessage);
   }
 
   let scheduled = false;
   function scheduleScan() {
+    if (!isActiveInstance()) {
+      domObserver?.disconnect();
+      domObserver = null;
+      return;
+    }
     if (scheduled) return;
     scheduled = true;
     requestAnimationFrame(() => {
@@ -555,8 +1126,8 @@
     });
   }
 
-  const observer = new MutationObserver(scheduleScan);
-  observer.observe(document.documentElement, { childList: true, subtree: true });
+  domObserver = new MutationObserver(scheduleScan);
+  domObserver.observe(document.documentElement, { childList: true, subtree: true });
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", scan, { once: true });

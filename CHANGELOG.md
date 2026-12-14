@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.7 - 2026-12-14
+
+- Capture all assistant message fragments within the same response, fixing truncated exports that contained only a status/progress line.
+- Preserve raster images, SVG charts/diagrams and Canvas drawings as embedded OOXML media inside actual DOCX documents.
+- Inline computed typography and layout styling and embedded images into print HTML for PDF export.
+- Explicitly warn if a visual asset cannot be captured rather than silently dropping it.
+- Fix unhandled asynchronous export errors and include JavaScript syntax validation in CI.
+- Update Firefox/Chromium/Safari script copies and allow richer native PDF payloads (up to 64 MiB).
+- Add a browser regression fixture exercising multiple text fragments, table, image, SVG and Canvas.
+
+
 ## 0.3.6 - 2026-10-15
 
 - Fixed duplicate PdfCraft application instances on macOS.
