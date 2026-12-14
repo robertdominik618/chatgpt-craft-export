@@ -20,6 +20,19 @@ odpověď bez automatické archivace dalších zpráv.
 Kompletní popis, omezení a přehled testů:
 [ART Craft Export 0.4.0](docs/ART_CRAFT_EXPORT_040.md).
 
+## ART Šablony 0.5.2 – kompaktní Náhled a kontrola
+
+Náhled nyní otevře vlastní kompaktní zobrazení bez vnitřních
+posuvníků. Zdroj a skutečná PDF stránka jsou vedle sebe; PDF se
+zobrazuje vždy po jedné stránce a přepíná šipkami. Na úzké
+obrazovce se použije jediný panel s přepínáním Zdroj / PDF.
+Velká galerie šablon se při náhledu skryje, abyste nemuseli
+posouvat celý dialog.
+
+![Kompaktní náhled ART Šablony](docs/images/art-compact-preview-052.png)
+
+Podrobnosti: [verze 0.5.2](docs/ART_CRAFT_EXPORT_052.md).
+
 ## ART Šablony 0.5.1 – galerie a nastavení
 
 V liště odpovědi najdete **ART Šablony** a vedle něj samostatné

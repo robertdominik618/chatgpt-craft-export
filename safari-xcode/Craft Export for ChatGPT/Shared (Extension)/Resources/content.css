@@ -410,3 +410,240 @@
 @media (prefers-reduced-motion: reduce) {
   .craft-template-card {transition:none;}
 }
+
+/* ART Craft Export v0.5.2 — compact page-fit preview, without nested scrollbars. */
+.craft-advanced-modal[data-view="preview"] {
+  width: min(810px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  box-sizing: border-box;
+  overflow: hidden !important;
+  padding: 14px 18px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.craft-advanced-modal[data-view="preview"] .craft-advanced-description {
+  margin: 3px 0 7px;
+  font-size: 11px;
+}
+.craft-advanced-modal[data-view="preview"] .craft-template-tabs {
+  flex: none;
+  padding: 3px;
+  margin: 0 0 7px;
+}
+.craft-advanced-modal[data-view="preview"] .craft-template-tabs button {
+  min-height: 28px;
+  padding: 4px 8px;
+  font-size: 11px;
+}
+.craft-advanced-modal[data-view="preview"] .craft-advanced-notices {
+  flex: none;
+  margin-top: 2px;
+}
+.craft-advanced-modal[data-view="preview"] .craft-advanced-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  max-width: 100%;
+  overflow: hidden;
+}
+.craft-advanced-modal[data-view="preview"] .craft-advanced-checks p {
+  margin: 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #f2f6fa;
+  font-size: 10px;
+  line-height: 1.25;
+}
+.craft-advanced-modal[data-view="preview"] .craft-advanced-actions {
+  flex: none;
+  gap: 6px;
+  margin-top: 7px;
+}
+.craft-advanced-modal[data-view="preview"] .craft-advanced-actions button {
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+.craft-advanced-modal[data-view="preview"] .craft-advanced-preview {
+  margin-top: 8px;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden !important;
+}
+.craft-compact-preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-height: 28px;
+  flex: none;
+}
+.craft-compact-preview-heading > strong {
+  margin-right: auto;
+  color: #203854;
+  font: 700 13px/1.3 -apple-system, Arial, sans-serif;
+}
+.craft-compact-preview-back,
+.craft-compact-preview-switch {
+  appearance: none;
+  cursor: pointer;
+  flex: none;
+  background: #f3f6fa;
+  color: #2a4d6e;
+  border: 1px solid #d5e0e9;
+  border-radius: 6px;
+  padding: 5px 8px;
+  font: 600 10.5px/1.2 -apple-system, Arial, sans-serif;
+}
+.craft-compact-preview-switch { display: none; }
+.craft-advanced-modal[data-view="preview"] .craft-advanced-comparison {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden !important;
+}
+.craft-compact-preview-pane {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  width: 100%;
+  gap: 5px;
+  padding: 8px;
+  overflow: hidden !important;
+  background: #f7f9fc;
+  border: 1px solid #dce5ee;
+  border-radius: 8px;
+}
+.craft-compact-preview-pane > strong {
+  font: 700 10.5px/1.25 -apple-system, Arial, sans-serif;
+  color: #3a526a;
+  white-space: normal;
+}
+.craft-compact-preview-viewport {
+  flex: none;
+  position: relative;
+  width: 100%;
+  height: clamp(122px, 30dvh, 250px);
+  overflow: hidden !important;
+  border: 1px solid #dbe3eb;
+  border-radius: 5px;
+  background: #fff;
+}
+.craft-compact-preview-frame {
+  box-sizing: border-box;
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  border: 0 !important;
+  overflow: hidden !important;
+  scrollbar-width: none !important;
+  pointer-events: none;
+}
+.craft-compact-preview-frame::-webkit-scrollbar,
+.craft-advanced-modal[data-view="preview"]::-webkit-scrollbar,
+.craft-advanced-modal[data-view="preview"] .craft-advanced-preview::-webkit-scrollbar {
+  display: none !important;
+}
+.craft-compact-pdf-page {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  margin: auto;
+}
+.craft-compact-page-navigation {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  min-height: 26px;
+  color: #4a637c;
+  font: 600 10.5px/1.25 -apple-system, Arial, sans-serif;
+}
+.craft-compact-page-navigation button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 27px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #d3dfe9;
+  background: white;
+  border-radius: 6px;
+  color: #203854;
+  cursor: pointer;
+  font: 700 18px/1 sans-serif;
+}
+.craft-compact-page-navigation button:disabled {
+  opacity: .35;
+  cursor: default;
+}
+.craft-compact-preview-note {
+  text-align: center;
+  font: 400 10px/1.3 -apple-system, Arial, sans-serif;
+  color: #73859a;
+}
+.craft-compact-preview-status {
+  min-height: 23px;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: #eef4f8;
+  color: #365671;
+  font: 500 10.5px/1.3 -apple-system, Arial, sans-serif;
+}
+.craft-compact-preview-warning { color: #985b13; }
+@media (max-width: 670px) {
+  .craft-advanced-modal[data-view="preview"] {
+    padding: 11px 12px !important;
+  }
+  .craft-advanced-modal[data-view="preview"] .craft-advanced-comparison {
+    grid-template-columns: 1fr !important;
+  }
+  .craft-advanced-modal[data-view="preview"] .craft-compact-source {
+    display: none;
+  }
+  .craft-advanced-modal[data-view="preview"] .craft-preview-show-source .craft-compact-source {
+    display: flex;
+  }
+  .craft-advanced-modal[data-view="preview"] .craft-preview-show-source .craft-compact-pdf {
+    display: none;
+  }
+  .craft-compact-preview-switch { display: inline-flex; }
+  .craft-compact-preview-viewport { height: clamp(135px, 37dvh, 290px); }
+  .craft-advanced-modal[data-view="preview"] .craft-advanced-checks p { font-size: 9.5px; }
+  .craft-compact-preview-heading > strong { font-size: 12px; }
+}
+@media (max-height: 600px) {
+  .craft-advanced-modal[data-view="preview"] .craft-compact-preview-viewport {
+    height: clamp(100px, 26dvh, 165px);
+  }
+  .craft-advanced-modal[data-view="preview"] .craft-advanced-header strong {
+    font-size: 16px;
+  }
+  .craft-advanced-modal[data-view="preview"] .craft-advanced-description {
+    margin: 1px 0 4px;
+  }
+}
+/* Preview mode uses a single viewport-sized surface, not a scrollable overlay. */
+.craft-advanced-overlay:has(> .craft-advanced-modal[data-view="preview"]) {
+  overflow: hidden !important;
+  align-items: center !important;
+  padding: 12px !important;
+}
