@@ -66,7 +66,7 @@ async function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
   checks[1].checked=true;checks[2].checked=true;
   panel.querySelector(".craft-advanced-secondary").click();
   await sleep(2300);
-  const actualPdf=!!panel.querySelector(".craft-real-page-gallery img");
+  const actualPdf=!!panel.querySelector(".craft-compact-pdf-page");
   const checkExists=!!panel.querySelector(".craft-advanced-checks");
   panel.querySelector(".craft-advanced-primary").click();
   await sleep(18000);

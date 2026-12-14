@@ -794,20 +794,29 @@
     modal.insertBefore(galleryArea,fields);
 
     const setView=(view)=>{
-      const active=view==="settings"?"settings":"templates";
+      const active=view==="preview"?"preview":view==="settings"?"settings":"templates";
       modal.dataset.view=active;
       fields.hidden=active!=="settings";
+      galleryArea.hidden=active==="preview";
       galleryTab.setAttribute("aria-selected",String(active==="templates"));
       settingsTab.setAttribute("aria-selected",String(active==="settings"));
       galleryTab.classList.toggle("is-active",active==="templates");
       settingsTab.classList.toggle("is-active",active==="settings");
-      intro.textContent=active==="settings"?
-        "Nastavení exportu. Šablony můžete vizuálně vybrat v náhledech nad formulářem.":
-        "Zvolte podobu dokumentu. Nastavení formátu a dalších voleb najdete pod ozubeným kolečkem.";
+      intro.textContent=active==="preview"?
+        "Kompaktní kontrola dokumentu a náhled stránek bez vnitřních posuvníků.":
+        active==="settings"?
+          "Nastavení exportu. Šablony můžete vizuálně vybrat v náhledech nad formulářem.":
+          "Zvolte podobu dokumentu. Nastavení formátu a dalších voleb najdete pod ozubeným kolečkem.";
       if(active==="settings")requestAnimationFrame(revealSelectedTemplate);
     };
-    galleryTab.onclick=()=>setView("templates");
-    settingsTab.onclick=()=>setView("settings");
+    galleryTab.onclick=()=>{
+      previews.replaceChildren();
+      setView("templates");
+    };
+    settingsTab.onclick=()=>{
+      previews.replaceChildren();
+      setView("settings");
+    };
     selections.template.addEventListener("change",()=>{
       setSelectedVisual(selections.template.value,true);
     });
@@ -934,58 +943,162 @@
       notices.replaceChildren(results);
       return value;
     };
+    function compactIframePreview(html, label) {
+      const iframe=document.createElement("iframe");
+      iframe.className="craft-compact-preview-frame";
+      iframe.setAttribute("sandbox","");
+      iframe.setAttribute("scrolling","no");
+      iframe.setAttribute("tabindex","-1");
+      iframe.setAttribute("title",label);
+      // The thumbnail is not intended for editing. A scaled first-page excerpt
+      // is shown when a PDFKit render is not yet available.
+      const fitStyle=[
+        "html,body{margin:0!important;padding:0!important;overflow:hidden!important;",
+        "scrollbar-width:none!important;overscroll-behavior:none!important;}",
+        "html::-webkit-scrollbar,body::-webkit-scrollbar{display:none!important;}",
+        "body{zoom:0.38!important;width:263.1579%!important;max-width:none!important;}",
+        "img,svg,canvas{max-width:100%!important;height:auto!important;}"
+      ].join("");
+      const marker="</head>";
+      iframe.srcdoc=html.includes(marker)?
+        html.replace(marker,"<style>"+fitStyle+"</style>"+marker):
+        "<!doctype html><html lang='cs'><head><meta charset='utf-8'><style>"+
+          fitStyle+"</style></head><body>"+html+"</body></html>";
+      return iframe;
+    }
+
     preview.onclick=async()=>{
       preview.disabled=true;
       try{
         const data=await prepare();
         previews.replaceChildren();
+        setView("preview");
+        modal.scrollTop=0;
+
+        const heading=document.createElement("div");
+        heading.className="craft-compact-preview-heading";
+        const title=document.createElement("strong");
+        title.textContent="Náhled a kontrola";
+        const swap=document.createElement("button");
+        swap.type="button";
+        swap.className="craft-compact-preview-switch";
+        swap.textContent="Zobrazit zdroj";
+        swap.setAttribute("aria-label","Přepnout zdrojový a výsledný náhled na malém displeji");
+        const back=document.createElement("button");
+        back.type="button";
+        back.className="craft-compact-preview-back";
+        back.textContent="← Zpět k nastavení";
+        back.onclick=()=>{
+          previews.replaceChildren();
+          setView("settings");
+        };
+        heading.append(title,swap,back);
+        previews.appendChild(heading);
+
         const layout=document.createElement("div");
         layout.className="craft-advanced-comparison";
-        const a=document.createElement("div"),b=document.createElement("div");
-        const la=document.createElement("strong"),lb=document.createElement("strong");
-        la.textContent="Zachycený obsah";lb.textContent="Tiskový náhled (A4)";
-        const fa=document.createElement("iframe"),fb=document.createElement("iframe");
-        for(const f of [fa,fb]) { f.setAttribute("sandbox","");f.setAttribute("title","Náhled dokumentu"); }
-        fa.srcdoc=htmlForPreview(data.snapshot.root,"body{font-family:Arial;padding:18px}");
-        fb.srcdoc=data.html;
-        a.append(la,fa);b.append(lb,fb);layout.append(a,b);
-        previews.append(layout);
-        if(params.previewPdf){
-          const report=document.createElement("section");report.className="craft-real-pages";
+        swap.onclick=()=>{
+          const showSource=layout.classList.toggle("craft-preview-show-source");
+          swap.textContent=showSource?"Zobrazit PDF":"Zobrazit zdroj";
+        };
+        const makePane=(titleText)=>{
+          const pane=document.createElement("section");
+          pane.className="craft-compact-preview-pane";
           const caption=document.createElement("strong");
-          caption.textContent="Skutečně vyrenderované PDF (PDFKit)";
-          report.appendChild(caption);
-          const info=document.createElement("p");info.className="craft-advanced-description";
-          info.textContent="Ověřuji skutečné stránky a obsah PDF…";
-          report.appendChild(info);previews.appendChild(report);
+          caption.textContent=titleText;
+          const viewport=document.createElement("div");
+          viewport.className="craft-compact-preview-viewport";
+          pane.append(caption,viewport);
+          layout.appendChild(pane);
+          return {pane,viewport};
+        };
+        const source=makePane("Zdroj – zmenšený náhled");
+        source.pane.classList.add("craft-compact-source");
+        const pdf=makePane("Výsledné PDF – skutečná stránka");
+        pdf.pane.classList.add("craft-compact-pdf");
+        source.viewport.appendChild(compactIframePreview(
+          htmlForPreview(data.snapshot.root,"body{font-family:Arial;padding:18px}"),
+          "Zdrojový dokument – zmenšený náhled první části"
+        ));
+        pdf.viewport.appendChild(compactIframePreview(
+          data.html,"Tisková sazba – zmenšený HTML náhled"
+        ));
+        previews.appendChild(layout);
+
+        const status=document.createElement("div");
+        status.className="craft-compact-preview-status";
+        status.setAttribute("aria-live","polite");
+        status.textContent="Ověřuji skutečné stránky PDF…";
+        previews.appendChild(status);
+
+        // Only one rendered PDF page is displayed at a time. Never use a
+        // scrollable thumbnail gallery or force a 420px iframe into the modal.
+        if(params.previewPdf){
           try{
             const checked=await params.previewPdf(data);
-            const ratio=typeof checked.textRecall==="number"?
-              ", shoda výrazů "+Math.round(checked.textRecall*100)+" %" : "";
-            info.textContent="Stran: "+checked.pageCount+ratio+
-              (checked.blankPages?.length?", podezřelé prázdné stránky "+checked.blankPages.join(", "):"");
-            const pages=document.createElement("div");pages.className="craft-real-page-gallery";
-            for(const item of checked.thumbnails||[]){
-              const card=document.createElement("figure");
-              const pic=document.createElement("img");
-              pic.src="data:image/jpeg;base64,"+item.jpeg;
-              pic.alt="Skutečná strana PDF "+item.index;
-              const cap=document.createElement("figcaption");cap.textContent="Strana "+item.index;
-              card.append(pic,cap);pages.appendChild(card);
+            if(!root.isConnected || modal.dataset.view!=="preview")return;
+            const pages=checked.thumbnails||[];
+            const recall=typeof checked.textRecall==="number"?
+              ", shoda textu "+Math.round(checked.textRecall*100)+" %" : "";
+            const blank=checked.blankPages?.length?
+              ", možné prázdné stránky "+checked.blankPages.join(", "):"";
+            status.textContent="PDF: "+checked.pageCount+" stran"+recall+blank;
+            if(pages.length){
+              pdf.viewport.replaceChildren();
+              const image=document.createElement("img");
+              image.className="craft-compact-pdf-page";
+              image.alt="Skutečná vyrenderovaná stránka PDF";
+              pdf.viewport.appendChild(image);
+              const nav=document.createElement("div");
+              nav.className="craft-compact-page-navigation";
+              const prev=document.createElement("button");
+              prev.type="button";prev.textContent="‹";
+              prev.setAttribute("aria-label","Předchozí strana náhledu PDF");
+              const pageNo=document.createElement("span");
+              const next=document.createElement("button");
+              next.type="button";next.textContent="›";
+              next.setAttribute("aria-label","Další strana náhledu PDF");
+              let selected=0;
+              const renderPage=()=>{
+                const entry=pages[selected];
+                image.src="data:image/jpeg;base64,"+entry.jpeg;
+                image.alt="Strana PDF "+entry.index+" z "+checked.pageCount;
+                pageNo.textContent="Strana "+entry.index+" / "+checked.pageCount;
+                prev.disabled=selected===0;
+                next.disabled=selected===pages.length-1;
+              };
+              prev.onclick=()=>{if(selected>0){selected--;renderPage();}};
+              next.onclick=()=>{if(selected<pages.length-1){selected++;renderPage();}};
+              nav.append(prev,pageNo,next);
+              pdf.pane.appendChild(nav);
+              renderPage();
+              if(checked.pageCount>pages.length){
+                const note=document.createElement("span");
+                note.className="craft-compact-preview-note";
+                note.textContent="Ukázka prvních "+pages.length+" stran";
+                pdf.pane.appendChild(note);
+              }
+            }else{
+              status.textContent+="; zůstává zmenšený tiskový HTML náhled.";
             }
-            report.appendChild(pages);
             if(checked.warnings?.length){
-              const warning=document.createElement("p");warning.className="craft-msg-warning";
+              const warning=document.createElement("span");
+              warning.className="craft-compact-preview-warning";
               warning.textContent=checked.warnings.join(" ");
-              report.appendChild(warning);
+              status.appendChild(warning);
             }
           }catch(error){
-            info.textContent="Nativní náhled není dostupný: "+String(error?.message||error)+
-              ". Statický HTML náhled nadále funguje.";
+            status.textContent="PDFKit náhled není dostupný; zobrazen zmenšený tiskový HTML náhled. "+
+              String(error?.message||error);
           }
+        }else{
+          status.textContent="Nativní náhled není dostupný; zobrazen tiskový HTML náhled.";
         }
-      }catch(error){notice(String(error?.message||error),"error");}
-      finally{preview.disabled=false;}
+      }catch(error){
+        notice(String(error?.message||error),"error");
+        previews.replaceChildren();
+        setView("settings");
+      }finally{preview.disabled=false;}
     };
     historyButton.onclick=async()=>{
       historyButton.disabled=true;

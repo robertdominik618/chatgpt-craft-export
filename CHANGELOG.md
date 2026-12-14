@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.2 – 2026-12-14
+
+- Redesigned ART Šablony → Náhled a kontrola as a compact, separate preview mode.
+- Removed the 420px internal scrollable iframes and the extra long PDF-page gallery.
+- Side-by-side scaled source excerpt and actual PDFKit page; show one real page at a time with previous/next controls.
+- Hide the large template gallery and settings during preview; return to settings from an explicit Back button.
+- No nested scrollbars; responsive narrow-screen switcher between source and PDF.
+- Preserved word/table/media preflight and original WordCraft/PdfCraft export.
+- Added real-Chrome viewport regression at desktop and smaller heights, plus screenshot documentation.
+
+
 ## 0.5.1 – 2026-12-14
 
 - Restored the standalone gear button next to ART Šablony in the ChatGPT response toolbar.
