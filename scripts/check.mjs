@@ -39,6 +39,9 @@ for (const needle of [
   "tableColumnWidths",
   "normalizePrintLayout",
   "formatCzechSpacing",
+  "finalMessageId",
+  "cs-CZ",
+  "Inter",
   "w:footerReference",
   "craft-wide-table"
 ]) {
@@ -47,6 +50,7 @@ for (const needle of [
   }
 }
 
+if (source.includes('w:ascii="Aptos"')) throw new Error("Old unavailable Aptos font must not be used.");
 console.log("Static checks passed.");
 
 for (const file of ["src/content.js", "src/background.js"]) {
