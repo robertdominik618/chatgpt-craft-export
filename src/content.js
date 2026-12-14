@@ -852,6 +852,11 @@
         el.removeAttribute("width");
       }
     }
+    for (const child of root.querySelectorAll("table th *, table td *")) {
+      child.style.removeProperty("white-space");
+      child.style.removeProperty("min-width");
+      child.style.removeProperty("max-width");
+    }
     for (const child of root.children) {
       child.style.setProperty("width","100%");
       child.style.setProperty("min-width","0");
@@ -967,6 +972,10 @@
         word-wrap: break-word !important;
         word-break: normal !important;
         hyphens: auto !important;
+      }
+      .craft-export-document table th *, .craft-export-document table td * {
+        white-space: normal !important; overflow-wrap: anywhere !important;
+        word-break: normal !important; min-width: 0 !important; max-width: 100% !important;
       }
       table th { background: #e8eef4 !important; font-weight: 700 !important; color: #203854 !important; }
       table td.craft-number-cell { text-align: right !important; }
