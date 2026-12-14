@@ -243,10 +243,17 @@
 
   function normalizeText(value) {
     return String(value ?? "")
-      .replace(/\u00a0/g, " ")
       .replace(/[ \t]+\n/g, "\n")
       .replace(/\n{3,}/g, "\n\n")
       .trim();
+  }
+
+  function formatCzechSpacing(input) {
+    return String(input ?? "")
+      .replace(/(^|[\s([{„])([KkSsVvZzOoUuAaIi]) (?=[\p{L}\d])/gu, "$1$2\u00a0")
+      .replace(/\b(\d{1,2})\. (\d{1,2})\. (\d{4})\b/g, "$1.\u00a0$2.\u00a0$3")
+      .replace(/(\d) (?=\d{3}(?:\D|$))/g, "$1\u00a0")
+      .replace(/(\d) (Kč|EUR|USD|kg|km|cm|mm|m²|kWh|%|°C)(?=\s|$|[,.;:)}\]])/gu, "$1\u00a0$2");
   }
 
   function textRun(text, options = {}) {
@@ -259,7 +266,7 @@
       props.push('<w:rFonts w:ascii="Menlo" w:hAnsi="Menlo"/>');
       props.push('<w:shd w:val="clear" w:color="auto" w:fill="F3F4F6"/>');
     }
-    return `<w:r>${props.length ? `<w:rPr>${props.join("")}</w:rPr>` : ""}<w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r>`;
+    return `<w:r>${props.length ? `<w:rPr>${props.join("")}</w:rPr>` : ""}<w:t xml:space="preserve">${escapeXml(options.code ? text : formatCzechSpacing(text))}</w:t></w:r>`;
   }
 
   function inlineRuns(node, inherited = {}) {
@@ -313,7 +320,10 @@
   function paragraphXml(node, style = null, prefix = "") {
     const runs = prefix ? textRun(prefix, { bold: true }) + inlineRuns(node) : inlineRuns(node);
     const pPr = [];
-    if (style) pPr.push(`<w:pStyle w:val="${style}"/>`);
+    if (style) {
+      pPr.push(`<w:pStyle w:val="${style}"/>`);
+      pPr.push("<w:keepNext/><w:keepLines/>");
+    }
     return `<w:p>${pPr.length ? `<w:pPr>${pPr.join("")}</w:pPr>` : ""}${runs || textRun(" ")}</w:p>`;
   }
 
@@ -590,8 +600,9 @@
   <w:body>
     ${body}
     <w:sectPr>
+      <w:footerReference w:type="default" r:id="rIdFooter"/>
       <w:pgSz w:w="11906" w:h="16838"/>
-      <w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/>
+      <w:pgMar w:top="1417" w:right="1417" w:bottom="1276" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/>
     </w:sectPr>
   </w:body>
 </w:document>`;
@@ -600,23 +611,25 @@
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
     <w:name w:val="Normal"/>
-    <w:rPr><w:rFonts w:ascii="Aptos" w:hAnsi="Aptos"/><w:sz w:val="22"/></w:rPr>
-    <w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/></w:pPr>
+    <w:rPr><w:rFonts w:ascii="Aptos" w:hAnsi="Aptos" w:cs="Aptos"/><w:sz w:val="21"/><w:color w:val="26323D"/></w:rPr>
+    <w:pPr><w:jc w:val="both"/><w:widowControl/><w:spacing w:after="135" w:line="280" w:lineRule="auto"/></w:pPr>
   </w:style>
   <w:style w:type="paragraph" w:styleId="Heading1">
     <w:name w:val="heading 1"/><w:basedOn w:val="Normal"/>
-    <w:rPr><w:b/><w:sz w:val="34"/></w:rPr><w:pPr><w:spacing w:before="260" w:after="140"/></w:pPr>
+    <w:rPr><w:b/><w:color w:val="203854"/><w:sz w:val="32"/></w:rPr>
+    <w:pPr><w:keepNext/><w:keepLines/><w:jc w:val="left"/><w:spacing w:before="280" w:after="125"/></w:pPr>
   </w:style>
   <w:style w:type="paragraph" w:styleId="Heading2">
     <w:name w:val="heading 2"/><w:basedOn w:val="Normal"/>
-    <w:rPr><w:b/><w:sz w:val="28"/></w:rPr><w:pPr><w:spacing w:before="220" w:after="120"/></w:pPr>
+    <w:rPr><w:b/><w:color w:val="203854"/><w:sz w:val="27"/></w:rPr>
+    <w:pPr><w:keepNext/><w:keepLines/><w:jc w:val="left"/><w:spacing w:before="230" w:after="110"/></w:pPr>
   </w:style>
   <w:style w:type="paragraph" w:styleId="Heading3">
     <w:name w:val="heading 3"/><w:basedOn w:val="Normal"/>
-    <w:rPr><w:b/><w:sz w:val="24"/></w:rPr><w:pPr><w:spacing w:before="180" w:after="100"/></w:pPr>
+    <w:rPr><w:b/><w:color w:val="203854"/><w:sz w:val="23"/></w:rPr>
+    <w:pPr><w:keepNext/><w:keepLines/><w:jc w:val="left"/><w:spacing w:before="180" w:after="95"/></w:pPr>
   </w:style>
 </w:styles>`;
-
     const entries = [
       {
         name: "[Content_Types].xml",
@@ -629,6 +642,7 @@
   <Default Extension="jpg" ContentType="image/jpeg"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
   <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+  <Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>
   <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
   <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
 </Types>`
@@ -651,10 +665,19 @@
         data: stylesXml
       },
       {
+        name: "word/footer1.xml",
+        data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+          '<w:p><w:pPr><w:jc w:val="center"/></w:pPr>' +
+          '<w:r><w:rPr><w:color w:val="708090"/><w:sz w:val="17"/></w:rPr><w:t>Strana </w:t></w:r>' +
+          '<w:fldSimple w:instr="PAGE"/></w:p></w:ftr>'
+      },
+      {
         name: "word/_rels/document.xml.rels",
         data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  <Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>
   ${media.map(item => '<Relationship Id="rIdImage' + item.id + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image' + item.id + '.' + (item.data.startsWith("data:image/jpeg") ? "jpeg" : "png") + '"/>').join("")}
 </Relationships>`
       },
