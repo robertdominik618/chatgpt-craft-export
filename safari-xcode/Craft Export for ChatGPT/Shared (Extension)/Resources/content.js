@@ -836,8 +836,29 @@
     });
   }
 
+  function normalizePrintLayout(root) {
+    // The source is a wide on-screen React layout. Its inline computed widths
+    // are not suitable for a 160 mm A4 print column.
+    const blocks="article,main,section,div,p,h1,h2,h3,h4,h5,h6,blockquote,table,thead,tbody,tfoot,tr,th,td,ul,ol,li,figure";
+    for (const el of root.querySelectorAll(blocks)) {
+      el.style.removeProperty("width");
+      el.style.removeProperty("min-width");
+      el.style.removeProperty("max-width");
+      if (el.matches("table,thead,tbody,tfoot,tr,th,td")) {
+        el.style.removeProperty("white-space");
+        el.removeAttribute("width");
+      }
+    }
+    for (const child of root.children) {
+      child.style.setProperty("width","100%");
+      child.style.setProperty("min-width","0");
+      child.style.setProperty("max-width","100%");
+    }
+  }
+
   async function openPdfPrintView(message) {
     const {root: clean, warnings} = await richSnapshot(message);
+    normalizePrintLayout(clean);
     if(warnings.length){
       console.warn("[Craft Export] PDF image warnings",warnings);
       alert("Upozornění: některé obrázky nebo grafy nelze převést úplně. Podrobnosti jsou v konzoli.");
@@ -847,9 +868,25 @@
       img.removeAttribute("loading");
     });
     for (const table of clean.querySelectorAll("table")) {
-      const n = tableColumnCount(tableRows(table));
+      const rows = tableRows(table);
+      const n = tableColumnCount(rows);
       if (n >= 7) table.classList.add("craft-wide-table");
       if (n >= 10) table.classList.add("craft-extra-wide-table");
+      // Use the same proportional columns as the document's 160 mm grid.
+      const widths = tableColumnWidths(rows,n);
+      table.querySelector(":scope > colgroup")?.remove();
+      const columns = document.createElement("colgroup");
+      for (const width of widths) {
+        const col = document.createElement("col");
+        col.style.setProperty("width",(width/9072*100).toFixed(4)+"%");
+        columns.appendChild(col);
+      }
+      table.insertBefore(columns,table.firstChild);
+      for (const cell of table.querySelectorAll("td")) {
+        if (/^[\s\d.,\u00a0−+%€$Kč]+$/u.test((cell.textContent||"").trim())) {
+          cell.classList.add("craft-number-cell");
+        }
+      }
     }
     const title = titleFromMessage(message);
 
@@ -876,6 +913,10 @@
       }
       main { width: 100%; max-width: 100%; margin: 0; padding: 0; }
       .craft-export-document { width: 100% !important; min-width: 0 !important; max-width: 100% !important; }
+      .craft-export-document > * { width: 100% !important; min-width: 0 !important; max-width: 100% !important; }
+      .craft-export-document :is(article,main,section,div,p,blockquote,table,figure) {
+        max-width: 100% !important; min-width: 0 !important;
+      }
       h1,h2,h3,h4 { color: #203854 !important; font-family: Aptos, Arial, sans-serif !important;
         font-weight: 700 !important; text-align: left !important; break-after: avoid-page; page-break-after: avoid; }
       h1 { font-size: 16pt !important; line-height: 1.2 !important; margin: 0 0 9pt !important; }
@@ -922,6 +963,7 @@
         hyphens: auto !important;
       }
       table th { background: #e8eef4 !important; font-weight: 700 !important; color: #203854 !important; }
+      table td.craft-number-cell { text-align: right !important; }
       table tbody tr:nth-child(even) td { background: #f7f9fb !important; }
       table.craft-wide-table { font-size: 7.8pt !important; }
       table.craft-wide-table td, table.craft-wide-table th { padding: 3pt !important; }
@@ -938,7 +980,7 @@
       }
 `;
 
-    const html = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>${escapeXml(title)}</title><style>${style}</style></head><body><main><div class="craft-print-meta">Exported from ChatGPT with Craft Export for ChatGPT</div>${clean.innerHTML}</main></body></html>`;
+    const html = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>${escapeXml(title)}</title><style>${style}</style></head><body><main>${clean.innerHTML}</main></body></html>`;
 
     sendPdfToNativeBridge(title, html)
       .then((response) => {
