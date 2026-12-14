@@ -1,5 +1,6 @@
 import { access, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { execFileSync } from "node:child_process";
 
 const root = resolve(import.meta.dirname, "..");
 const required = [
@@ -30,7 +31,11 @@ for (const needle of [
   "buildDocxBlob",
   "openPdfPrintView",
   "MutationObserver",
-  "craft-export-actions"
+  "craft-export-actions",
+  "richSnapshot",
+  "responseNodes",
+  "drawingRun",
+  "word/media/image"
 ]) {
   if (!source.includes(needle)) {
     throw new Error(`Missing required implementation marker: ${needle}`);
@@ -38,3 +43,8 @@ for (const needle of [
 }
 
 console.log("Static checks passed.");
+
+for (const file of ["src/content.js", "src/background.js"]) {
+  execFileSync(process.execPath, ["--check", resolve(root, file)], { stdio: "inherit" });
+}
+console.log("JavaScript syntax checks passed.");

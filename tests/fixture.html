@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Craft Export QA</title>
+<style>article{width:700px}.turn-action-controls{display:flex}</style>
+<script>
+window.chrome=window.chrome||{};
+chrome.i18n={getMessage:k=>k};
+chrome.runtime={id:"test",getURL:()=> "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==",
+sendMessage:(payload,cb)=>{
+ if(payload.type==="craft-export-word"){
+  window.__docxBase64=payload.base64;const data=atob(payload.base64);
+  window.wordResult={bytes:data.length,complete:data.includes("Druhy finalni odstavec"),heading:data.includes("Hlavni vysledek"),mediaFiles:(data.match(/word\/media\/image/g)||[]).length};
+ }else if(payload.type==="craft-export-pdf"){
+  window.pdfResult={complete:payload.html.includes("Druhy finalni odstavec"),images:(payload.html.match(/data:image\//g)||[]).length};
+ }
+ cb({ok:true,openedInWordCraft:true,openedInPdfCraft:true});
+}};
+</script></head><body>
+<article data-talvt-turn-state="complete">
+<div data-markdown-text-style="assistant-message"><p>Uzavrel posouzeni</p></div>
+<div data-markdown-text-style="assistant-message">
+<h1>Hlavni vysledek</h1><p>Druhy finalni odstavec a <strong>dulezity text</strong>.</p>
+<table><tr><th>Polozka</th><th>Cena</th></tr><tr><td>Byt</td><td>8690000</td></tr></table>
+<img alt="Reference" width="100" height="100" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==">
+<svg width="240" height="110" viewBox="0 0 240 110" xmlns="http://www.w3.org/2000/svg"><rect width="240" height="110" fill="#ddd"/><circle cx="70" cy="55" r="30" fill="#09f"/></svg>
+<canvas id="chart" width="240" height="70"></canvas>
+</div><div class="turn-action-controls"><button>Copy</button></div></article>
+<pre id="result">PENDING</pre><textarea id="payload"></textarea>
+<script>let c=document.getElementById("chart").getContext("2d");c.fillStyle="#df9030";c.fillRect(10,10,120,40);</script>
+<script src="../src/content.js"></script>
+<script>
+setTimeout(()=>{let w=document.querySelector('[data-craft-kind="word"]'),p=document.querySelector('[data-craft-kind="pdf"]');if(!w||!p){document.querySelector("#result").textContent="BUTTONS_NOT_FOUND";return;}w.click();p.click();},500);
+setTimeout(()=>{document.querySelector("#result").textContent="CRAFT_TEST_RESULT="+JSON.stringify({word:window.wordResult||null,pdf:window.pdfResult||null});document.getElementById("payload").textContent=window.__docxBase64||"";},3800);
+</script></body></html>

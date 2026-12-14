@@ -40,7 +40,7 @@ def read_message():
     if len(raw) != 4:
         raise RuntimeError("invalid native-message header")
     length = struct.unpack("<I", raw)[0]
-    if length > 32 * 1024 * 1024:
+    if length > 64 * 1024 * 1024:
         raise RuntimeError("native message too large")
     data = sys.stdin.buffer.read(length)
     if len(data) != length:
@@ -98,6 +98,7 @@ def render_pdf(html_text, title):
             "--headless=new",
             "--disable-gpu",
             "--no-pdf-header-footer",
+            "--virtual-time-budget=8000",
             f"--user-data-dir={profile}",
             f"--print-to-pdf={out}",
             source.as_uri(),
