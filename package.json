@@ -1,13 +1,14 @@
 {
   "name": "chatgpt-craft-export",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "description": "Open-source browser extension adding WordCraft and PdfCraft export actions to ChatGPT responses.",
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node scripts/check.mjs",
-    "test": "npm run check && python3 -m unittest discover -s tests -p test_*.py"
+    "test": "npm run check && python3 -m unittest discover -s tests -p test_*.py",
+    "test:gallery": "python3 tests/qa_gallery.py"
   },
   "license": "MIT",
   "engines": {

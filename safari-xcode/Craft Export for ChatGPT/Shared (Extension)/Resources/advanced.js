@@ -31,6 +31,142 @@
     "art-units": "ART Units – SVJ a nemovitosti",
     "art-sports": "ART Sports – sportovní výstupy"
   });
+  // These are illustrative miniature layouts, not official/approved corporate-identity artwork.
+  // They are generated locally with CSS shapes; no fonts, stock images or network calls.
+  const TEMPLATE_VISUALS = Object.freeze({
+    report: {group:"documents",kind:"report",tone:"#203854",title:"Souhrnná zpráva",
+      hint:"Titul, důležité závěry a přehledné kapitoly",category:"Zpráva"},
+    contract: {group:"documents",kind:"contract",tone:"#364A61",title:"Nájemní smlouva",
+      hint:"Formální články, odstavce a podpisy",category:"Smlouva"},
+    analysis: {group:"documents",kind:"analysis",tone:"#245779",title:"Finanční analýza",
+      hint:"Grafy, tabulky, částky a porovnání",category:"Analýza"},
+    presentation: {group:"documents",kind:"presentation",tone:"#276B67",title:"Prezentace",
+      hint:"Obrazové bloky, velké titulky a diagramy",category:"Prezentace"},
+    "art-kids": {group:"art",kind:"kids",tone:"#D46A87",title:"Rodinný plán",
+      hint:"Kalendář, péče a rodinné přehledy",category:"ART Kids"},
+    "art-pics": {group:"art",kind:"pics",tone:"#8669B2",title:"Obrazová galerie",
+      hint:"Fotografie, popisky a sady obrázků",category:"ART Pics"},
+    "art-books": {group:"art",kind:"books",tone:"#9B7154",title:"Knižní dokument",
+      hint:"Kapitoly, obsah a publikace",category:"ART Books"},
+    "art-docs": {group:"art",kind:"docs",tone:"#5884A0",title:"Evidence dokumentů",
+      hint:"Dokumentace, protokoly a archiv",category:"ART Docs"},
+    "art-taxes": {group:"art",kind:"taxes",tone:"#3B9583",title:"Účetní výkaz",
+      hint:"Položky, účetní sestavy a součty",category:"ART Taxes"},
+    "art-units": {group:"art",kind:"units",tone:"#4677A3",title:"Zpráva SVJ",
+      hint:"Nemovitosti, provoz a správa jednotek",category:"ART Units"},
+    "art-sports": {group:"art",kind:"sports",tone:"#D9953F",title:"Sportovní report",
+      hint:"Výkony, statistiky a výsledky",category:"ART Sports"}
+  });
+
+  function templateVisualInfo(key) {
+    return TEMPLATE_VISUALS[key] || TEMPLATE_VISUALS.report;
+  }
+
+  function createTemplateThumbnail(key, tone) {
+    const meta=templateVisualInfo(key);
+    const stage=document.createElement("div");
+    stage.className="craft-template-stage";
+    stage.setAttribute("aria-hidden","true");
+    const page=document.createElement("div");
+    page.className="craft-template-page craft-template-page--"+meta.kind;
+    page.style.setProperty("--craft-template-accent",tone||meta.tone);
+    const el=(parent,tag,cls,label)=>{
+      const element=document.createElement(tag);
+      if(cls)element.className=cls;
+      if(label!==undefined)element.textContent=label;
+      parent.appendChild(element);
+      return element;
+    };
+    const lines=(parent,count,widths)=>{
+      for(let i=0;i<count;i++){
+        el(parent,"div","craft-mini-line craft-mini-line--"+(widths?.[i]||"long"));
+      }
+    };
+    el(page,"div","craft-mini-topline");
+    el(page,"div","craft-mini-eyebrow",meta.category.toUpperCase());
+    const title=el(page,"div","craft-mini-heading",meta.title);
+    if(meta.kind==="contract"){
+      title.classList.add("craft-mini-heading--center");
+      el(page,"div","craft-mini-rule");
+      for(let i=1;i<=2;i++){
+        el(page,"div","craft-mini-article","ČLÁNEK "+["I.","II."][i-1]);
+        lines(page,3,["long","long","medium"]);
+      }
+      const signatures=el(page,"div","craft-mini-signatures");
+      el(signatures,"div","craft-mini-signature");
+      el(signatures,"div","craft-mini-signature");
+    }else if(meta.kind==="analysis" || meta.kind==="taxes" || meta.kind==="units"){
+      const stats=el(page,"div","craft-mini-stats");
+      for(let i=0;i<3;i++)el(stats,"div","craft-mini-stat"+(i===0?" craft-mini-stat--main":""));
+      lines(page,2,["long","medium"]);
+      if(meta.kind==="units"){
+        const building=el(page,"div","craft-mini-building");
+        for(let i=0;i<9;i++)el(building,"span","craft-mini-window");
+      }else if(meta.kind==="analysis"){
+        const graph=el(page,"div","craft-mini-chart");
+        for(let i=0;i<5;i++){
+          const bar=el(graph,"span","craft-mini-bar");
+          bar.style.height=[35,63,46,87,68][i]+"%";
+        }
+      }
+      const table=el(page,"div","craft-mini-table");
+      for(let i=0;i<4;i++){
+        const row=el(table,"div","craft-mini-tr"+(i===0?" craft-mini-tr--header":""));
+        for(let j=0;j<3;j++)el(row,"span","craft-mini-td");
+      }
+    }else if(meta.kind==="presentation" || meta.kind==="pics"){
+      const hero=el(page,"div","craft-mini-hero");
+      el(hero,"span","craft-mini-sun");
+      el(hero,"span","craft-mini-hill");
+      const mosaic=el(page,"div","craft-mini-mosaic");
+      for(let i=0;i<3;i++){
+        const tile=el(mosaic,"div","craft-mini-tile");
+        el(tile,"span","craft-mini-tile-shape");
+      }
+      lines(page,2,["long","short"]);
+    }else if(meta.kind==="kids"){
+      const heart=el(page,"div","craft-mini-heart","♥");
+      lines(page,2,["medium","short"]);
+      const calendar=el(page,"div","craft-mini-calendar");
+      for(let i=0;i<21;i++)el(calendar,"span",i%6===0?"craft-mini-calendar-dot craft-mini-calendar-dot--accent":"craft-mini-calendar-dot");
+      el(page,"div","craft-mini-callout");
+    }else if(meta.kind==="books"){
+      lines(page,2,["medium","short"]);
+      el(page,"div","craft-mini-rule");
+      el(page,"div","craft-mini-article","KAPITOLA I.");
+      lines(page,6,["long","long","medium","long","long","short"]);
+      const bookmark=el(page,"div","craft-mini-bookmark");
+    }else if(meta.kind==="docs"){
+      const tabs=el(page,"div","craft-mini-folder-head");
+      el(tabs,"span","craft-mini-folder-tab");
+      for(let i=0;i<3;i++){
+        const row=el(page,"div","craft-mini-docline");
+        el(row,"span","craft-mini-doc-icon");
+        el(row,"span","craft-mini-doc-text");
+      }
+      const card=el(page,"div","craft-mini-callout");
+      lines(card,2,["long","short"]);
+    }else if(meta.kind==="sports"){
+      const podium=el(page,"div","craft-mini-podium");
+      for(const size of [50,85,65]){
+        const bar=el(podium,"span","craft-mini-podium-bar");
+        bar.style.height=size+"%";
+      }
+      const metrics=el(page,"div","craft-mini-stats");
+      for(let i=0;i<3;i++)el(metrics,"div","craft-mini-stat");
+      lines(page,3,["long","medium","short"]);
+    }else {
+      lines(page,3,["long","long","medium"]);
+      const callout=el(page,"div","craft-mini-callout");
+      lines(callout,2,["medium","short"]);
+      el(page,"div","craft-mini-article","DOPORUČENÍ");
+      lines(page,3,["long","long","short"]);
+    }
+    el(page,"div","craft-mini-footer");
+    stage.appendChild(page);
+    return stage;
+  }
+
   const MODEL_VERSION = 1;
   let latest = { ...DEFAULTS };
   let panelRoot = null;
@@ -473,7 +609,7 @@
     return {manifest,html,files};
   }
 
-  function createPanel(params) {
+  function createPanel(params, initialView = "templates") {
     panelRoot?.remove();
     const root = document.createElement("div");
     root.className = "craft-advanced-overlay";
@@ -496,7 +632,6 @@
     const certification=document.createElement("p");
     certification.className="craft-advanced-caveat";
     certification.textContent="Standardní PDF a editovatelný DOCX. PDF/A a PDF/UA nejsou v této verzi certifikovány a nejsou označovány jako kompatibilní.";
-    modal.appendChild(certification);
     const intro=document.createElement("p");
     intro.textContent="Vyberte formát a styl dokumentu. Údaje zůstávají na tomto zařízení.";
     intro.className="craft-advanced-description";modal.appendChild(intro);
@@ -534,6 +669,155 @@
     accentRow.append(accentCaption,accentInput);fields.appendChild(accentRow);
     selections.customColor=accentInput;
 
+    // Visual, selectable gallery is available BOTH in the template view
+    // and as a compact horizontal strip above the export settings.
+    const tabs=document.createElement("div");
+    tabs.className="craft-template-tabs";
+    tabs.setAttribute("role","tablist");
+    tabs.setAttribute("aria-label","Pohled ART Šablony");
+    const galleryTab=document.createElement("button");
+    galleryTab.type="button";galleryTab.textContent="Galerie šablon";
+    galleryTab.dataset.craftTab="templates";
+    galleryTab.setAttribute("role","tab");
+    const settingsTab=document.createElement("button");
+    settingsTab.type="button";settingsTab.textContent="⚙ Nastavení exportu";
+    settingsTab.dataset.craftTab="settings";
+    settingsTab.setAttribute("role","tab");
+    tabs.append(galleryTab,settingsTab);
+    modal.insertBefore(tabs,fields);
+
+    const galleryArea=document.createElement("section");
+    galleryArea.className="craft-template-selector";
+    galleryArea.id="craft-visual-template-gallery";
+    galleryArea.setAttribute("aria-label","Vizuální výběr šablony");
+    const galleryTop=document.createElement("div");
+    galleryTop.className="craft-template-selector-heading";
+    const galleryHeading=document.createElement("div");
+    const h=document.createElement("h2");h.textContent="Vyberte vzhled dokumentu";
+    const subtitle=document.createElement("p");
+    subtitle.textContent="Prohlédněte si uspořádání dokumentů ještě před exportem.";
+    galleryHeading.append(h,subtitle);
+    const groupPicker=document.createElement("div");
+    groupPicker.className="craft-template-filters";
+    groupPicker.setAttribute("role","group");
+    groupPicker.setAttribute("aria-label","Filtrovat šablony");
+    const filterButtons=[];
+    const grid=document.createElement("div");
+    grid.className="craft-template-gallery";
+    grid.setAttribute("role","group");
+    grid.setAttribute("aria-label","11 vizuálních šablon");
+    const cards=[];
+    const filter=(group)=>{
+      for(const button of filterButtons){
+        const selected=button.dataset.filter===group;
+        button.setAttribute("aria-pressed",String(selected));
+        button.classList.toggle("is-active",selected);
+      }
+      for(const card of cards){
+        card.hidden=(group!=="all" && card.dataset.group!==group);
+      }
+    };
+    for(const [name,label] of [["all","Všechny"],["documents","Dokumenty"],["art","ART aplikace"]]){
+      const filterButton=document.createElement("button");
+      filterButton.type="button";filterButton.textContent=label;
+      filterButton.dataset.filter=name;
+      filterButton.className="craft-template-filter";
+      filterButton.onclick=()=>filter(name);
+      groupPicker.appendChild(filterButton);
+      filterButtons.push(filterButton);
+    }
+    galleryTop.append(galleryHeading,groupPicker);
+    galleryArea.appendChild(galleryTop);
+
+    const selectedSummary=document.createElement("p");
+    selectedSummary.className="craft-template-chosen";
+    selectedSummary.setAttribute("aria-live","polite");
+    let selectionInitialized=false;
+    const revealSelectedTemplate=()=>{
+      if(modal.dataset.view!=="settings" || grid.clientWidth===0)return;
+      const card=cards.find(item=>item.getAttribute("aria-pressed")==="true");
+      if(!card)return;
+      const bounds=card.getBoundingClientRect();
+      const outer=grid.getBoundingClientRect();
+      grid.scrollLeft+=bounds.left-outer.left-(grid.clientWidth-bounds.width)/2;
+    };
+    const setSelectedVisual=(templateId,updateColor=false)=>{
+      if(!Object.hasOwn(TEMPLATE_LABELS,templateId))return;
+      const meta=templateVisualInfo(templateId);
+      selections.template.value=templateId;
+      if(updateColor || !selectionInitialized)accentInput.value=meta.tone;
+      selectionInitialized=true;
+      for(const card of cards){
+        const selected=card.dataset.template===templateId;
+        card.classList.toggle("is-selected",selected);
+        card.setAttribute("aria-pressed",String(selected));
+        const preview=card.querySelector(".craft-template-page");
+        if(preview) preview.style.setProperty("--craft-template-accent",
+          selected?accentInput.value:templateVisualInfo(card.dataset.template).tone);
+      }
+      selectedSummary.textContent="Vybráno: "+TEMPLATE_LABELS[templateId]+" — "+meta.hint;
+      requestAnimationFrame(revealSelectedTemplate);
+    };
+    for(const [key,label] of Object.entries(TEMPLATE_LABELS)){
+      const meta=templateVisualInfo(key);
+      const card=document.createElement("button");
+      card.type="button";
+      card.className="craft-template-card";
+      card.dataset.template=key;
+      card.dataset.group=meta.group;
+      card.setAttribute("aria-label","Vybrat šablonu "+label+": "+meta.hint);
+      card.appendChild(createTemplateThumbnail(key,meta.tone));
+      const text=document.createElement("div");
+      text.className="craft-template-card-text";
+      const title=document.createElement("strong");
+      title.textContent=label;
+      const desc=document.createElement("span");
+      desc.textContent=meta.hint;
+      const check=document.createElement("span");
+      check.className="craft-template-card-check";
+      check.setAttribute("aria-hidden","true");
+      check.textContent="✓";
+      text.append(title,desc);
+      card.append(text,check);
+      card.onclick=()=>{
+        setSelectedVisual(key,true);
+        selections.template.dispatchEvent(new Event("change",{bubbles:true}));
+      };
+      grid.appendChild(card);
+      cards.push(card);
+    }
+    galleryArea.append(grid,selectedSummary);
+    const disclaimer=document.createElement("p");
+    disclaimer.className="craft-template-disclaimer";
+    disclaimer.textContent="Miniatury jsou orientačními ukázkami určení šablon. Barvy ART jsou pracovní návrhy, nikoli schváleným CI manuálem. Přesnou sazbu dokumentu ověřte v Náhledu a kontrole.";
+    galleryArea.appendChild(disclaimer);
+    modal.insertBefore(galleryArea,fields);
+
+    const setView=(view)=>{
+      const active=view==="settings"?"settings":"templates";
+      modal.dataset.view=active;
+      fields.hidden=active!=="settings";
+      galleryTab.setAttribute("aria-selected",String(active==="templates"));
+      settingsTab.setAttribute("aria-selected",String(active==="settings"));
+      galleryTab.classList.toggle("is-active",active==="templates");
+      settingsTab.classList.toggle("is-active",active==="settings");
+      intro.textContent=active==="settings"?
+        "Nastavení exportu. Šablony můžete vizuálně vybrat v náhledech nad formulářem.":
+        "Zvolte podobu dokumentu. Nastavení formátu a dalších voleb najdete pod ozubeným kolečkem.";
+      if(active==="settings")requestAnimationFrame(revealSelectedTemplate);
+    };
+    galleryTab.onclick=()=>setView("templates");
+    settingsTab.onclick=()=>setView("settings");
+    selections.template.addEventListener("change",()=>{
+      setSelectedVisual(selections.template.value,true);
+    });
+    accentInput.addEventListener("input",()=>{
+      setSelectedVisual(selections.template.value,false);
+    });
+    setSelectedVisual(DEFAULTS.template,true);
+    filter("all");
+    setView(initialView);
+
     const selectionBox=document.createElement("div");
     selectionBox.className="craft-advanced-selection";fields.appendChild(selectionBox);
     const archiveRow=document.createElement("label");
@@ -553,6 +837,7 @@
     redactionCaveat.className="craft-advanced-caveat";
     redactionCaveat.textContent="Anonymizace upravuje pouze text dokumentu; údaje přímo v obrázcích vyžadují ruční kontrolu. U exportu se nemění původní zpráva.";
     fields.appendChild(redactionCaveat);
+    fields.appendChild(certification);
     const notices=document.createElement("div");
     notices.className="craft-advanced-notices";notices.setAttribute("aria-live","polite");modal.appendChild(notices);
     const foot=document.createElement("div");
@@ -759,11 +1044,19 @@
     const esc=(event)=>{if(event.key==="Escape"){root.remove();document.removeEventListener("keydown",esc,true);}};
     document.addEventListener("keydown",esc,true);
     let touchedByUser=false;
-    modal.addEventListener("change",()=>{touchedByUser=true;},true);
+    modal.addEventListener("change",event=>{
+      touchedByUser=true;
+      if(event.target?.matches?.('[data-option], .craft-advanced-archive input')){
+        storeOptions(current());
+      }
+    },true);
     modal.addEventListener("input",()=>{touchedByUser=true;},true);
     void loadOptions().then(opts=>{
       if(!root.isConnected || touchedByUser)return;
       for(const [k,v] of Object.entries(selections))v.value=opts[k];
+      setSelectedVisual(opts.template,false);
+      accentInput.value=opts.customColor;
+      setSelectedVisual(opts.template,false);
       arch.checked=opts.includeArchive;
       toc.checked=opts.includeTOC;
       sources.checked=opts.includeSources;

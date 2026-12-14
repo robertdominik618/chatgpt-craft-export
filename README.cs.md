@@ -20,6 +20,20 @@ odpověď bez automatické archivace dalších zpráv.
 Kompletní popis, omezení a přehled testů:
 [ART Craft Export 0.4.0](docs/ART_CRAFT_EXPORT_040.md).
 
+## ART Šablony 0.5.1 – galerie a nastavení
+
+V liště odpovědi najdete **ART Šablony** a vedle něj samostatné
+**ozubené kolečko ⚙ pro nastavení**. Tlačítko ART Šablony otevře
+velkou vizuální galerii s 11 návrhy dokumentů, kolečko otevře
+nastavení, v němž jsou stejné šablony přehledně zobrazené jako
+horizontální miniatury. Výběr, barva a skutečný export jsou propojené.
+
+![Vizuální galerie ART Šablony](docs/images/art-sablony-galerie-051.png)
+
+![Nastavení a náhledy ART Šablony](docs/images/art-sablony-nastaveni-051.png)
+
+Podrobnosti: [verze 0.5.1](docs/ART_CRAFT_EXPORT_051.md).
+
 ## ART Šablony — vydání 0.5.0
 
 Vedle rychlých tlačítek WordCraft a PdfCraft je nové tlačítko

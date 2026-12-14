@@ -51,6 +51,8 @@ for (const needle of [
   "prepareAdvancedExport",
   "executeAdvancedExport",
   "ART Šablony",
+  "craft-export-button--settings",
+  "Nastavení ART Šablony",
   "craft-preview-pdf",
   "craft-save-archive",
   "craft-history-compare",
@@ -77,3 +79,15 @@ for (const browser of ["chromium","firefox"]) {
   }
   if(!manifest.permissions.includes("storage"))throw new Error("Missing storage permission in "+browser);
 }
+
+const gallerySource = await readFile(resolve(root, "src/advanced.js"), "utf8");
+for (const part of [
+  "TEMPLATE_VISUALS",
+  "createTemplateThumbnail",
+  "craft-template-card",
+  "setSelectedVisual",
+  "setView(initialView)"
+]) {
+  if (!gallerySource.includes(part)) throw new Error("Missing visual gallery feature: " + part);
+}
+console.log("ART template gallery static checks passed.");

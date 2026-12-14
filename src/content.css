@@ -197,3 +197,216 @@
 .craft-advanced-caveat {grid-column:1 / -1;font-size:11px;line-height:1.5;
   margin:4px 0 6px;color:#64748b;}
 .craft-advanced-archive input {margin:0;accent-color:#203854;}
+
+/* ART Craft Export 0.5.1 — visual template gallery and restored settings gear. */
+.turn-action-controls button.craft-export-button--templates {
+  border-radius: 9px !important;
+  padding: 5px 9px !important;
+  font-weight: 600 !important;
+}
+.turn-action-controls button.craft-export-button--settings {
+  min-width: 34px !important; width: 34px !important; max-width: 34px !important;
+  height: 32px !important; padding: 5px !important; border-radius: 8px !important;
+}
+.craft-export-toolbar-svg {
+  width: 18px !important; height: 18px !important; min-width: 18px !important;
+  flex: none !important; stroke: currentColor !important; pointer-events: none !important;
+}
+.craft-advanced-modal [hidden] { display: none !important; }
+.craft-template-tabs {
+  display:flex; gap:4px; padding:4px; margin:4px 0 15px;
+  background:#f0f3f7; border-radius:10px;
+}
+.craft-template-tabs button {
+  appearance:none;border:0;border-radius:8px;
+  background:transparent;color:#4b5e74; flex:1; min-height:36px;
+  padding:7px 12px; cursor:pointer; font:600 13px/1.3 -apple-system,Arial,sans-serif;
+}
+.craft-template-tabs button.is-active {
+  background:white;color:#1c3e60;box-shadow:0 1px 5px rgba(27,48,74,.12);
+}
+.craft-template-tabs button:focus-visible,
+.craft-template-card:focus-visible,
+.craft-template-filter:focus-visible {
+  outline:3px solid #75a5d5 !important;outline-offset:2px !important;
+}
+.craft-template-selector {
+  min-width:0; overflow:hidden; padding:2px 0 4px; margin:0 0 14px;
+}
+.craft-template-selector-heading {
+  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;
+  gap:10px; margin:0 0 12px;
+}
+.craft-template-selector-heading h2 {
+  font:700 16px/1.3 -apple-system,Arial,sans-serif;
+  color:#203854;margin:0 0 3px;
+}
+.craft-template-selector-heading p {
+  margin:0;font:12px/1.45 -apple-system,Arial,sans-serif;color:#667789;
+}
+.craft-template-filters {display:flex; flex-wrap:wrap;gap:4px;}
+.craft-template-filter {
+  appearance:none;border:1px solid #d5dee8;background:white;color:#4c5d72;
+  border-radius:999px;padding:5px 10px;cursor:pointer;
+  font:600 11px/1.3 -apple-system,Arial,sans-serif;
+}
+.craft-template-filter.is-active {
+  background:#203854;color:#fff;border-color:#203854;
+}
+.craft-template-gallery {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:10px;padding:2px;box-sizing:border-box;
+}
+.craft-template-card {
+  appearance:none;display:flex;flex-direction:column;text-align:left;
+  min-width:0;position:relative;padding:0 0 11px;
+  color:#203854;background:#fff;border:1.5px solid #dce5ef;
+  box-shadow:0 2px 7px rgba(36,56,81,.04);
+  border-radius:11px;cursor:pointer;overflow:hidden;
+  transition:border-color 150ms ease,box-shadow 150ms ease,transform 150ms ease;
+}
+.craft-template-card[hidden]{display:none !important;}
+.craft-template-card:hover{
+  border-color:#83a8cb;box-shadow:0 5px 12px rgba(36,56,81,.10);
+  transform:translateY(-1px);
+}
+.craft-template-card.is-selected {
+  border:2px solid #235d8e;
+  box-shadow:0 0 0 2px rgba(34,93,142,.15),0 5px 14px rgba(29,65,101,.13);
+}
+.craft-template-stage {
+  display:flex;align-items:center;justify-content:center;min-height:170px;width:100%;
+  background:radial-gradient(ellipse at 30% 10%,#fdfefe 0%,#edf2f7 85%);
+  border-bottom:1px solid #e9eef4; padding:10px 0;box-sizing:border-box;
+}
+.craft-template-page {
+  display:flex;flex-direction:column;position:relative;
+  box-sizing:border-box;overflow:hidden;
+  width:109px;height:146px;padding:11px 9px 10px;
+  background:#fff;border:1px solid #e0e5ed;
+  box-shadow:0 2px 10px rgba(34,60,91,.13),0 1px 2px rgba(34,60,91,.09);
+  color:#34485d;gap:3px;
+}
+.craft-mini-topline {
+  height:4px;flex-shrink:0;background:var(--craft-template-accent,#203854);
+  width:100%;border-radius:1px;margin:-11px -9px 6px;width:calc(100% + 18px);
+}
+.craft-mini-eyebrow {
+  text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font:700 4.7px/1.2 -apple-system,Arial,sans-serif;
+  color:var(--craft-template-accent,#203854);letter-spacing:.65px;
+}
+.craft-mini-heading {
+  font:800 8px/1.15 -apple-system,Arial,sans-serif;color:#233c56;
+  max-height:22px;overflow:hidden;margin:1px 0 3px;white-space:normal;
+}
+.craft-mini-heading--center {text-align:center; font-size:8.2px;margin:6px 0;}
+.craft-mini-line {height:2.5px;flex-shrink:0;border-radius:3px;background:#d7e0e8;}
+.craft-mini-line--long {width:100%;}
+.craft-mini-line--medium {width:76%;}
+.craft-mini-line--short {width:48%;}
+.craft-mini-rule {height:1px;background:var(--craft-template-accent);margin:2px 0 4px;opacity:.5;}
+.craft-mini-article {font:700 5px/1.4 Arial,sans-serif;color:var(--craft-template-accent);margin:4px 0 1px;}
+.craft-mini-callout {
+  background:#e7edf4;border-left:3px solid var(--craft-template-accent);
+  padding:5px 4px;display:flex;flex-direction:column;gap:3px;min-height:17px;
+  margin:4px 0;box-sizing:border-box;
+}
+.craft-mini-footer {margin-top:auto;border-top:1px solid #e3e9ee;height:1px;width:100%;}
+.craft-mini-signatures {display:flex;justify-content:space-between;gap:7px;margin:10px 0 0;}
+.craft-mini-signature {height:1px;width:45%;background:#aeb9c4;}
+.craft-mini-stats {display:flex;gap:3px;margin:2px 0 4px;height:24px;flex-shrink:0;}
+.craft-mini-stat {background:#e8eef5;flex:1;border-top:3px solid #aebfce;}
+.craft-mini-stat--main {background:#e2eef7;border-top-color:var(--craft-template-accent);}
+.craft-mini-table {display:flex;flex-direction:column;gap:1px;margin:3px 0 0;}
+.craft-mini-tr {display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:1px;height:7px;}
+.craft-mini-td {background:#edf1f5;}
+.craft-mini-tr--header .craft-mini-td {background:var(--craft-template-accent);opacity:.8;}
+.craft-mini-chart {display:flex;align-items:end;justify-content:space-around;gap:4px;height:36px;margin:4px 2px;}
+.craft-mini-bar {width:13%;background:var(--craft-template-accent);border-radius:2px 2px 0 0;opacity:.83;}
+.craft-mini-building {display:grid;grid-template-columns:repeat(3,1fr);gap:4px;
+  background:var(--craft-template-accent);padding:4px;min-height:36px;margin:3px 19px;}
+.craft-mini-window {background:#eaf1f8;min-height:7px;}
+.craft-mini-hero {
+  height:51px;flex-shrink:0;margin:3px 0;overflow:hidden;position:relative;
+  background:linear-gradient(140deg,var(--craft-template-accent),#d4e4ee);border-radius:2px;
+}
+.craft-mini-sun {position:absolute;width:18px;height:18px;top:10px;right:13px;
+  border-radius:50%;background:#fff;opacity:.75;}
+.craft-mini-hill {position:absolute;width:90px;height:44px;bottom:-29px;left:-10px;
+  background:rgba(255,255,255,.55);transform:rotate(-25deg);}
+.craft-mini-mosaic {display:grid;grid-template-columns:repeat(3,1fr);gap:3px;height:25px;}
+.craft-mini-tile {background:#dce7f0;position:relative;overflow:hidden;border-radius:2px;}
+.craft-mini-tile:nth-child(2) {background:#b4cfe0;}
+.craft-mini-tile:nth-child(3) {background:#d8e2ed;}
+.craft-mini-tile-shape {position:absolute;width:45%;height:65%;left:10%;bottom:-15%;
+  background:var(--craft-template-accent);opacity:.6;transform:rotate(30deg);}
+.craft-mini-heart {font:bold 23px/1 Arial,sans-serif;color:var(--craft-template-accent);text-align:right;margin:-3px 0;}
+.craft-mini-calendar {display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin:4px 0;}
+.craft-mini-calendar-dot {height:8px;background:#e8edf2;border-radius:1px;}
+.craft-mini-calendar-dot--accent {background:var(--craft-template-accent);opacity:.7;}
+.craft-mini-bookmark {position:absolute;right:10px;top:0;width:8px;height:19px;
+  background:var(--craft-template-accent);clip-path:polygon(0 0,100% 0,100% 100%,50% 70%,0 100%);}
+.craft-mini-folder-head {height:25px;background:#e6eef4;display:flex;align-items:flex-start;
+  margin:4px 0;padding-left:4px;}
+.craft-mini-folder-tab {width:22px;height:5px;background:var(--craft-template-accent);opacity:.8;}
+.craft-mini-docline {display:flex;align-items:center;gap:5px;margin:2px 0;height:13px;
+  border-bottom:1px solid #e9eef2;}
+.craft-mini-doc-icon {width:12px;height:10px;border:1.5px solid var(--craft-template-accent);border-radius:1px;}
+.craft-mini-doc-text {height:3px;width:68%;background:#cdd8e2;border-radius:2px;}
+.craft-mini-podium {display:flex;align-items:end;gap:5px;height:48px;justify-content:center;margin:3px 0;}
+.craft-mini-podium-bar {background:var(--craft-template-accent);opacity:.75;width:20%;border-radius:2px 2px 0 0;}
+.craft-template-card-text {display:flex;flex-direction:column;gap:3px;padding:10px 11px 0;min-width:0;}
+.craft-template-card-text strong {font:700 12px/1.28 -apple-system,Arial,sans-serif;overflow-wrap:anywhere;}
+.craft-template-card-text span {font:400 10.5px/1.35 -apple-system,Arial,sans-serif;color:#687b8f;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.craft-template-card-check {
+  display:none;position:absolute;right:7px;top:7px;
+  border-radius:50%;width:21px;height:21px;align-items:center;justify-content:center;
+  color:#fff;background:#235d8e;box-shadow:0 1px 5px rgba(0,0,0,.16);
+  font:bold 13px/1 -apple-system,Arial,sans-serif;
+}
+.craft-template-card.is-selected .craft-template-card-check {display:flex;}
+.craft-template-chosen {font:600 11px/1.55 -apple-system,Arial,sans-serif;color:#405b72;
+  margin:10px 0 4px;padding:7px 10px;background:#f0f5f9;border-radius:7px;}
+.craft-template-disclaimer {font:400 10.5px/1.4 -apple-system,Arial,sans-serif;
+  color:#788798;margin:3px 0 4px;}
+
+/* In settings the same thumbnails remain visible, now as a horizontal preview strip. */
+.craft-advanced-modal[data-view="settings"] .craft-template-selector-heading {margin-bottom:8px;}
+.craft-advanced-modal[data-view="settings"] .craft-template-gallery {
+  display:flex;gap:8px;max-width:100%;overflow-x:auto;overflow-y:hidden;
+  padding:4px 3px 10px;scroll-snap-type:x proximity;
+}
+.craft-advanced-modal[data-view="settings"] .craft-template-card {
+  flex:0 0 163px;max-width:163px;scroll-snap-align:start;
+}
+.craft-advanced-modal[data-view="settings"] .craft-template-stage {min-height:126px;padding:5px 0;}
+.craft-advanced-modal[data-view="settings"] .craft-template-page {transform:scale(.81);transform-origin:center;}
+.craft-advanced-modal[data-view="settings"] .craft-template-card-text {padding:8px 8px 0;}
+.craft-advanced-modal[data-view="settings"] .craft-template-card-text strong {font-size:11.5px;}
+.craft-advanced-modal[data-view="settings"] .craft-template-card-text span {font-size:10px;}
+.craft-advanced-modal[data-view="settings"] .craft-template-selector {margin-bottom:14px;}
+.craft-advanced-modal[data-view="settings"] .craft-advanced-fields {
+  padding:15px 16px 10px;background:#f7f9fc;border:1px solid #dfe7ef;border-radius:10px;
+}
+.craft-advanced-modal[data-view="settings"] .craft-advanced-field select {background:#fff;}
+@media (max-width:900px) {
+  .craft-template-gallery {grid-template-columns:repeat(3,minmax(0,1fr));}
+}
+@media (max-width:670px) {
+  .craft-template-gallery {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .craft-template-selector-heading {align-items:start;}
+  .craft-template-selector-heading h2 {font-size:15px;}
+}
+@media (max-width:400px) {
+  .craft-template-gallery {grid-template-columns:1fr 1fr;gap:7px;}
+  .craft-template-stage {min-height:141px;}
+  .craft-template-page {transform:scale(.85);}
+  .craft-template-card-text {padding:7px 6px 0;}
+  .craft-template-card-text strong {font-size:11px;}
+  .craft-template-card-text span {font-size:10px;}
+}
+@media (prefers-reduced-motion: reduce) {
+  .craft-template-card {transition:none;}
+}

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.1 – 2026-12-14
+
+- Restored the standalone gear button next to ART Šablony in the ChatGPT response toolbar.
+- ART Šablony opens a full visual gallery; the gear opens settings with the same previews in a horizontal strip.
+- Added 11 distinctive CSS-based A4 document miniature previews representing contracts, reports, analytics, presentations and all seven ART apps.
+- Accessible template card selection, category filters, selected-card highlighting, automatic horizontal scroll and synchronized template/color settings.
+- Added screenshots and gallery regression tests; all preview artwork is local and uses no stock images.
+- Clarified that representative preview colors are illustrative, not an approved Seeds of Life corporate identity palette.
+- Preserved previous quick WordCraft/PdfCraft export and native preview functionality.
+
+
 ## 0.5.0 - 2026-12-14
 
 - Renamed the combined export button to ART Šablony; it now opens the professional template panel.
