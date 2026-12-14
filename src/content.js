@@ -980,7 +980,7 @@
       }
 `;
 
-    const html = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>${escapeXml(title)}</title><style>${style}</style></head><body><main><div class="craft-print-meta">Exported from ChatGPT with Craft Export for ChatGPT</div>${clean.innerHTML}</main></body></html>`;
+    const html = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>${escapeXml(title)}</title><style>${style}</style></head><body><main>${clean.innerHTML}</main></body></html>`;
 
     sendPdfToNativeBridge(title, html)
       .then((response) => {
