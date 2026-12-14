@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.9 - 2026-12-14
+
+- Fix WordCraft missing-font dialog: generated DOCX uses Inter, the editor's built-in fallback, instead of hard-coding Aptos.
+- Set OOXML Czech language (cs-CZ) for body text, headings and individual runs; add settings.xml language hint.
+- Exclude interim status/progress/commentary fragments: export only the last final assistant message, grouping related final fragments by stable message ID.
+- Prefer the final answer heading for a professional document filename rather than the often informal user prompt.
+- Keep A4 table layout, embedded charts/images and native WordCraft/PdfCraft handoff unchanged.
+
+
 ## 0.3.8 - 2026-12-14
 
 - A4 portrait contract-style reports with 25 mm horizontal margins, 10.5 pt typography, consistent heading hierarchy and numbered pages.

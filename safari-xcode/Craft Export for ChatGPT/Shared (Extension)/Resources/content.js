@@ -75,6 +75,9 @@
   }
 
   function titleFromMessage(message) {
+    const finalMessage = responseNodes(message)[0] || message;
+    const finalHeading = finalMessage.querySelector("h1,h2,h3");
+    if (finalHeading?.textContent?.trim()) return sanitizeFilename(normalizeText(finalHeading.textContent));
     const turn = message.closest("[data-talvt-turn-state]") || message.closest("article");
     const prompt = turn?.querySelector('[data-user-message-bubble="true"]')
       || turn?.querySelector('[data-content-search-unit-key$=":user"]');
@@ -99,7 +102,28 @@
       .filter(el => !el.closest('[data-user-message-bubble="true"]'))
       .filter(el => !el.closest('[data-content-search-unit-key$=":user"]'));
     const top = candidates.filter(el => !candidates.some(other => other !== el && other.contains(el)));
-    return top.some(el => el === message || el.contains(message)) ? top : [message];
+    if (!top.length) return [message];
+
+    // Earlier elements in the same turn can be interim status commentary.
+    // The toolbar must export the LAST final assistant message only.
+    const last = top[top.length - 1];
+    const finalMessageId = last.closest("[data-message-id]")?.getAttribute("data-message-id");
+    if (finalMessageId) {
+      const group = top.filter(el =>
+        el.closest("[data-message-id]")?.getAttribute("data-message-id") === finalMessageId
+      );
+      if (group.length) return group;
+    }
+    const finalSearchKey = last.closest("[data-content-search-unit-key]")?.getAttribute("data-content-search-unit-key");
+    if (finalSearchKey) {
+      const group = top.filter(el =>
+        el.closest("[data-content-search-unit-key]")?.getAttribute("data-content-search-unit-key") === finalSearchKey
+      );
+      if (group.length) return group;
+    }
+    // When no stable per-message identifier exists, include only the last
+    // response block rather than incorrectly exporting progress updates.
+    return [last];
   }
 
   function cleanClone(message) {
@@ -258,7 +282,7 @@
 
   function textRun(text, options = {}) {
     if (!text) return "";
-    const props = [];
+    const props = ['<w:lang w:val="cs-CZ" w:eastAsia="cs-CZ"/>'];
     if (options.bold) props.push("<w:b/>");
     if (options.italic) props.push("<w:i/>");
     if (options.sizeHalfPoints) props.push('<w:sz w:val="'+Math.max(12,Math.round(options.sizeHalfPoints))+'"/>');
@@ -611,22 +635,22 @@
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
     <w:name w:val="Normal"/>
-    <w:rPr><w:rFonts w:ascii="Aptos" w:hAnsi="Aptos" w:cs="Aptos"/><w:sz w:val="21"/><w:color w:val="26323D"/></w:rPr>
+    <w:rPr><w:rFonts w:ascii="Inter" w:hAnsi="Inter" w:cs="Inter"/><w:sz w:val="21"/><w:color w:val="26323D"/><w:lang w:val="cs-CZ"/></w:rPr>
     <w:pPr><w:jc w:val="both"/><w:widowControl/><w:spacing w:after="135" w:line="280" w:lineRule="auto"/></w:pPr>
   </w:style>
   <w:style w:type="paragraph" w:styleId="Heading1">
     <w:name w:val="heading 1"/><w:basedOn w:val="Normal"/>
-    <w:rPr><w:b/><w:color w:val="203854"/><w:sz w:val="32"/></w:rPr>
+    <w:rPr><w:b/><w:color w:val="203854"/><w:sz w:val="32"/><w:lang w:val="cs-CZ"/></w:rPr>
     <w:pPr><w:keepNext/><w:keepLines/><w:jc w:val="left"/><w:spacing w:before="280" w:after="125"/></w:pPr>
   </w:style>
   <w:style w:type="paragraph" w:styleId="Heading2">
     <w:name w:val="heading 2"/><w:basedOn w:val="Normal"/>
-    <w:rPr><w:b/><w:color w:val="203854"/><w:sz w:val="27"/></w:rPr>
+    <w:rPr><w:b/><w:color w:val="203854"/><w:sz w:val="27"/><w:lang w:val="cs-CZ"/></w:rPr>
     <w:pPr><w:keepNext/><w:keepLines/><w:jc w:val="left"/><w:spacing w:before="230" w:after="110"/></w:pPr>
   </w:style>
   <w:style w:type="paragraph" w:styleId="Heading3">
     <w:name w:val="heading 3"/><w:basedOn w:val="Normal"/>
-    <w:rPr><w:b/><w:color w:val="203854"/><w:sz w:val="23"/></w:rPr>
+    <w:rPr><w:b/><w:color w:val="203854"/><w:sz w:val="23"/><w:lang w:val="cs-CZ"/></w:rPr>
     <w:pPr><w:keepNext/><w:keepLines/><w:jc w:val="left"/><w:spacing w:before="180" w:after="95"/></w:pPr>
   </w:style>
 </w:styles>`;
@@ -643,6 +667,7 @@
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
   <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
   <Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>
+  <Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>
   <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
   <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
 </Types>`
@@ -665,6 +690,12 @@
         data: stylesXml
       },
       {
+        name: "word/settings.xml",
+        data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+          '<w:themeFontLang w:val="cs-CZ"/></w:settings>'
+      },
+      {
         name: "word/footer1.xml",
         data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
           '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
@@ -678,6 +709,7 @@
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
   <Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>
+  <Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>
   ${media.map(item => '<Relationship Id="rIdImage' + item.id + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image' + item.id + '.' + (item.data.startsWith("data:image/jpeg") ? "jpeg" : "png") + '"/>').join("")}
 </Relationships>`
       },
@@ -909,13 +941,13 @@
           color: #64748b;
         }
       }
-      html { font-family: Aptos, Arial, "Helvetica Neue", sans-serif; }
+      html { font-family: Inter, Arial, "Helvetica Neue", sans-serif; }
       *,*::before,*::after { box-sizing: border-box; }
       body {
         margin: 0;
         background: #fff;
         color: #26323d;
-        font: 10.5pt/1.42 Aptos, Arial, sans-serif;
+        font: 10.5pt/1.42 Inter, Arial, sans-serif;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
@@ -925,7 +957,7 @@
       .craft-export-document :is(article,main,section,div,p,blockquote,table,figure) {
         max-width: 100% !important; min-width: 0 !important;
       }
-      h1,h2,h3,h4 { color: #203854 !important; font-family: Aptos, Arial, sans-serif !important;
+      h1,h2,h3,h4 { color: #203854 !important; font-family: Inter, Arial, sans-serif !important;
         font-weight: 700 !important; text-align: left !important; break-after: avoid-page; page-break-after: avoid; }
       h1 { font-size: 16pt !important; line-height: 1.2 !important; margin: 0 0 9pt !important; }
       h2 { font-size: 13.5pt !important; line-height: 1.25 !important; margin: 15pt 0 6pt !important; }

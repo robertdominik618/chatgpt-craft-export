@@ -7,14 +7,15 @@ window.chrome=window.chrome||{};
 chrome.i18n={getMessage:k=>k};
 chrome.runtime={id:"regression",getURL:()=> "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==",
 sendMessage:(payload,cb)=>{
- if(payload.type==="craft-export-word"){window.__docxBase64=payload.base64; const data=atob(payload.base64);window.wordResult={length:data.length,hasWide:data.includes("SOU"),images:(data.match(/word\/media\/image/g)||[]).length};}
+ if(payload.type==="craft-export-word"){window.__docxBase64=payload.base64; const data=atob(payload.base64);window.wordResult={length:data.length,hasWide:data.includes("SOU"),progressExcluded:!data.includes("PRUBEZNE HLASENI NEEXPORTOVAT"),images:(data.match(/word\/media\/image/g)||[]).length};}
  if(payload.type==="craft-export-pdf"){window.__pdfBase64=btoa(unescape(encodeURIComponent(payload.html)));window.pdfResult={hasWide:payload.html.includes("SOUČET A VYHODNOCENÍ"),hasRules:payload.html.includes("table-layout: fixed"),hasCssPages:payload.html.includes("A4 portrait")};}
  cb({ok:true,openedInWordCraft:true,openedInPdfCraft:true});
 }};
 </script></head><body>
 <article data-talvt-turn-state="complete">
-<div data-markdown-text-style="assistant-message"><h1>NÁJEMNÍ SMLOUVA A SOUHRNNÁ ZPRÁVA</h1><p>V Praze dne 14. 12. 2026 byla uzavřena smlouva a připraven přehled ve výši 1 000 000 Kč.</p></div>
-<div data-markdown-text-style="assistant-message">
+<div data-message-id="progress-1" data-markdown-text-style="assistant-message"><p>PRUBEZNE HLASENI NEEXPORTOVAT</p></div>
+<div data-message-id="final-1" data-markdown-text-style="assistant-message"><h1>NÁJEMNÍ SMLOUVA A SOUHRNNÁ ZPRÁVA</h1><p>V Praze dne 14. 12. 2026 byla uzavřena smlouva a připraven přehled ve výši 1 000 000 Kč.</p></div>
+<div data-message-id="final-1" data-markdown-text-style="assistant-message">
 <h2>1. Předmět a výsledky analýzy</h2><p>V souladu se smlouvou se zpracovává rozpis. Všechny položky se musí vejít na jednu šířku listu. Předložení dokumentu pro český úřední tisk.</p>
 <table id="contract-summary"><thead><tr><th>Údaj</th><th>Hodnota</th><th>Poznámka</th></tr></thead><tbody><tr><td>Nájemné</td><td>18 000 Kč</td><td>Bez energií</td></tr><tr><td>Jistota</td><td>36 000 Kč</td><td>2 měsíční nájemné</td></tr><tr><td>Termín</td><td>14. 12. 2026</td><td>Dle smlouvy</td></tr></tbody></table>
 <h2>2. Srovnávací tabulka s osmi sloupci</h2>

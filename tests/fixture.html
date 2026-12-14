@@ -7,7 +7,7 @@ chrome.runtime={id:"test",getURL:()=> "data:image/png;base64,iVBORw0KGgoAAAANSUh
 sendMessage:(payload,cb)=>{
  if(payload.type==="craft-export-word"){
   window.__docxBase64=payload.base64;const data=atob(payload.base64);
-  window.wordResult={bytes:data.length,complete:data.includes("Druhy finalni odstavec"),heading:data.includes("Hlavni vysledek"),mediaFiles:(data.match(/word\/media\/image/g)||[]).length};
+  window.wordResult={bytes:data.length,complete:data.includes("Druhy finalni odstavec"),heading:data.includes("Hlavni vysledek"),progressExcluded:!data.includes("Uzavrel posouzeni"),mediaFiles:(data.match(/word\/media\/image/g)||[]).length};
  }else if(payload.type==="craft-export-pdf"){
   window.pdfResult={complete:payload.html.includes("Druhy finalni odstavec"),images:(payload.html.match(/data:image\//g)||[]).length};
  }
