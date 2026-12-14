@@ -846,41 +846,99 @@
       img.removeAttribute("srcset");
       img.removeAttribute("loading");
     });
+    for (const table of clean.querySelectorAll("table")) {
+      const n = tableColumnCount(tableRows(table));
+      if (n >= 7) table.classList.add("craft-wide-table");
+      if (n >= 10) table.classList.add("craft-extra-wide-table");
+    }
     const title = titleFromMessage(message);
 
     const style = `
       :root { color-scheme: light; }
-      * { box-sizing: border-box; }
+      @page {
+        size: A4 portrait;
+        margin: 25mm 25mm 22.5mm 25mm;
+        @bottom-center {
+          content: "Strana " counter(page);
+          font: 8pt Arial, sans-serif;
+          color: #64748b;
+        }
+      }
+      html { font-family: Aptos, Arial, "Helvetica Neue", sans-serif; }
+      *,*::before,*::after { box-sizing: border-box; }
       body {
         margin: 0;
         background: #fff;
-        color: #111827;
-        font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #26323d;
+        font: 10.5pt/1.42 Aptos, Arial, sans-serif;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
       }
-      main { max-width: 820px; margin: 0 auto; padding: 48px 56px 72px; }
-      h1,h2,h3,h4 { line-height: 1.2; margin: 1.35em 0 .55em; }
-      p,ul,ol,pre,blockquote,table { margin: 0 0 1em; }
-      pre { padding: 14px 16px; overflow-wrap: anywhere; white-space: pre-wrap; background: #f3f4f6; border-radius: 10px; }
-      code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #f3f4f6; padding: .08em .28em; border-radius: 4px; }
-      pre code { padding: 0; }
-      blockquote { margin-left: 0; padding-left: 16px; border-left: 3px solid #d1d5db; color: #4b5563; }
-      table { width: 100%; border-collapse: collapse; }
-      th,td { border: 1px solid #d1d5db; padding: 8px 10px; vertical-align: top; }
-      img,svg,canvas { max-width: 100%; height: auto; }
-      tr,figure,img,svg { break-inside: avoid; page-break-inside: avoid; }
-      td,th { overflow-wrap: anywhere; }
-      .craft-export-document { max-width: 100%; }
-      @media print { .craft-export-document { width: auto!important; max-width: 100%!important; } }
-      a { color: inherit; text-decoration: underline; }
-      .craft-print-meta { margin-bottom: 28px; padding-bottom: 16px; border-bottom: 1px solid #e5e7eb; color: #6b7280; font-size: 12px; }
-      @page { size: A4; margin: 18mm; }
+      main { width: 100%; max-width: 100%; margin: 0; padding: 0; }
+      .craft-export-document { width: 100% !important; min-width: 0 !important; max-width: 100% !important; }
+      h1,h2,h3,h4 { color: #203854 !important; font-family: Aptos, Arial, sans-serif !important;
+        font-weight: 700 !important; text-align: left !important; break-after: avoid-page; page-break-after: avoid; }
+      h1 { font-size: 16pt !important; line-height: 1.2 !important; margin: 0 0 9pt !important; }
+      h2 { font-size: 13.5pt !important; line-height: 1.25 !important; margin: 15pt 0 6pt !important; }
+      h3 { font-size: 11.5pt !important; line-height: 1.25 !important; margin: 12pt 0 4pt !important; }
+      h4 { font-size: 10.5pt !important; margin: 9pt 0 4pt !important; }
+      p { text-align: justify; margin: 0 0 7pt; widows: 2; orphans: 2; hyphens: auto; }
+      ol,ul { margin: 3pt 0 9pt; padding-left: 6mm; }
+      li { margin-bottom: 3pt; }
+      b,strong { font-weight: 700; }
+      blockquote { margin: 7pt 0; padding: 4pt 10pt; border-left: 2.5pt solid #9cadbd;
+        background: #f7f9fb; color: #394b5a; break-inside: avoid-page; }
+      pre { padding: 9pt; white-space: pre-wrap !important; overflow-wrap: anywhere !important;
+        background: #f3f5f7; border-radius: 2mm; font-size: 8.5pt; }
+      code { font-family: Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+      table, .craft-export-document table {
+        display: table !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        table-layout: fixed !important;
+        border-collapse: collapse !important;
+        margin: 6pt 0 11pt !important;
+        font-size: 9pt !important;
+        line-height: 1.25 !important;
+      }
+      table thead { display: table-header-group !important; }
+      table tbody { display: table-row-group !important; }
+      table tr { display: table-row !important; break-inside: avoid; page-break-inside: avoid; }
+      table th, table td, .craft-export-document table th, .craft-export-document table td {
+        display: table-cell !important;
+        max-width: none !important;
+        min-width: 0 !important;
+        width: auto !important;
+        box-sizing: border-box !important;
+        border: .5pt solid #d3dae2 !important;
+        padding: 4pt 5pt !important;
+        vertical-align: middle !important;
+        text-align: left;
+        white-space: normal !important;
+        overflow-wrap: anywhere !important;
+        word-wrap: break-word !important;
+        word-break: normal !important;
+        hyphens: auto !important;
+      }
+      table th { background: #e8eef4 !important; font-weight: 700 !important; color: #203854 !important; }
+      table tbody tr:nth-child(even) td { background: #f7f9fb !important; }
+      table.craft-wide-table { font-size: 7.8pt !important; }
+      table.craft-wide-table td, table.craft-wide-table th { padding: 3pt !important; }
+      table.craft-extra-wide-table { font-size: 7pt !important; }
+      table.craft-extra-wide-table td, table.craft-extra-wide-table th { padding: 2pt !important; }
+      img, svg, canvas { display: block; max-width: 100% !important; height: auto !important; object-fit: contain; }
+      figure, svg, img { break-inside: avoid-page; page-break-inside: avoid; }
+      a { color: #244b70; text-decoration: underline; overflow-wrap: anywhere; }
+      .craft-print-meta { text-align: left; font-size: 8pt; color: #708090;
+        padding-bottom: 6pt; margin-bottom: 13pt; border-bottom: .5pt solid #ced8e2; }
       @media print {
-        main { max-width: none; padding: 0; }
-        .craft-print-meta { color: #555; }
+        .craft-export-document, .craft-export-document > * { max-width: 100% !important; }
+        .craft-export-document table { max-width: 100% !important; }
       }
-    `;
+`;
 
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeXml(title)}</title><style>${style}</style></head><body><main><div class="craft-print-meta">Exported from ChatGPT with Craft Export for ChatGPT</div>${clean.innerHTML}</main></body></html>`;
+    const html = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>${escapeXml(title)}</title><style>${style}</style></head><body><main><div class="craft-print-meta">Exported from ChatGPT with Craft Export for ChatGPT</div>${clean.innerHTML}</main></body></html>`;
 
     sendPdfToNativeBridge(title, html)
       .then((response) => {
