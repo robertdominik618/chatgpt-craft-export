@@ -35,7 +35,12 @@ for (const needle of [
   "richSnapshot",
   "responseNodes",
   "drawingRun",
-  "word/media/image"
+  "word/media/image",
+  "tableColumnWidths",
+  "normalizePrintLayout",
+  "formatCzechSpacing",
+  "w:footerReference",
+  "craft-wide-table"
 ]) {
   if (!source.includes(needle)) {
     throw new Error(`Missing required implementation marker: ${needle}`);
