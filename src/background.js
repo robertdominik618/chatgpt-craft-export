@@ -60,7 +60,7 @@ async function reinjectIntoOpenChatGPTTabs() {
       try {
         await api.scripting.executeScript({
           target: { tabId: tab.id },
-          files: ["content.js"]
+          files: ["advanced.js", "content.js"]
         });
       } catch (error) {
         console.debug("[Craft Export] reinjection skipped for tab", tab.id, error);

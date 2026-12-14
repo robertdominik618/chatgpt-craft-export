@@ -25,6 +25,7 @@ sendMessage:(payload,cb)=>{
 </div><div class="turn-action-controls"><button>Copy</button></div></article>
 <pre id="result">PENDING</pre><textarea id="payload"></textarea>
 <script>let c=document.getElementById("chart").getContext("2d");c.fillStyle="#df9030";c.fillRect(10,10,120,40);</script>
+<script src="../src/advanced.js"></script>
 <script src="../src/content.js"></script>
 <script>
 setTimeout(()=>{let w=document.querySelector('[data-craft-kind="word"]'),p=document.querySelector('[data-craft-kind="pdf"]');if(!w||!p){document.querySelector("#result").textContent="BUTTONS_NOT_FOUND";return;}w.click();p.click();},500);

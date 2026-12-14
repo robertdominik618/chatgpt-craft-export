@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extensionName__",
-  "version": "0.3.10",
+  "version": "0.4.0",
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
   "content_scripts": [
@@ -11,6 +11,7 @@
         "https://chat.openai.com/*"
       ],
       "js": [
+        "advanced.js",
         "content.js"
       ],
       "css": [
@@ -28,5 +29,8 @@
     "32": "assets/icon-32.png",
     "48": "assets/icon-48.png",
     "128": "assets/icon-128.png"
-  }
+  },
+  "permissions": [
+    "storage"
+  ]
 }

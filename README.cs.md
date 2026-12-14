@@ -6,6 +6,20 @@ Projekt vytvořil a spravuje **[robertdominik618](https://github.com/robertdomin
 
 > Jde o komunitní projekt. Není oficiálně přidružený k OpenAI, Adobe, ArtCraft, WordCraft ani PdfCraft a tyto společnosti jej neschválily ani nesponzorují.
 
+## ART Craft Export 0.4.0 – nové funkce
+
+Vedle původních rychlých tlačítek WordCraft a PdfCraft jsou k dispozici i
+**DOCX + PDF** jedním kliknutím a **nastavení exportu** s výběrem šablony,
+režimu, automatické orientace A4, rozsahu exportovaných odpovědí a náhledu.
+
+Součástí je předtisková kontrola obsahu, společný strukturovaný model a volitelný
+lokální archiv JSON + HTML s kontrolním součtem SHA-256. Rychlá tlačítka si
+pamatují vybranou šablonu a režim, ale bezpečně exportují pouze závěrečnou
+odpověď bez automatické archivace dalších zpráv.
+
+Kompletní popis, omezení a přehled testů:
+[ART Craft Export 0.4.0](docs/ART_CRAFT_EXPORT_040.md).
+
 ## Co jednotlivá tlačítka dělají
 
 Doplněk přidává vedle standardních akcí ChatGPT dvě vlastní akce s ikonami aplikací, oddělovači, zvýrazněním při najetí myší a vysvětlujícím tooltipem.

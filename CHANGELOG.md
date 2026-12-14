@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 – 2026-12-14 (ART Craft Export preview)
+
+- Added ART Craft Export advanced settings panel and side-by-side local content/print preview.
+- Shared document snapshot for DOCX and PDF plus native single-click dual-format export.
+- Structured document model with headings, tables, links, images and preflight checks.
+- Contract, analysis, report and presentation print templates with adaptive A4 landscape for wide tables.
+- Optional ZIP archive containing locally captured HTML and a JSON manifest with SHA-256 text fingerprint.
+- Scoped export options: final answer, selected loaded assistant replies or all loaded assistant replies.
+- Persistent non-sensitive preferences via extension storage; original quick buttons remain available.
+- Added security boundaries, visual warnings, and regression fixtures; no remote conversion service.
+
+
 ## 0.3.10 - 2026-12-14
 
 - Preserve generated images and SVG diagrams wrapped in clickable links in DOCX, including figure captions and nested inline wrappers.

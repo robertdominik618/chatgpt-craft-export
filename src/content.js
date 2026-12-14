@@ -12,6 +12,7 @@
   let domObserver = null;
 
   const browserApi = typeof browser !== "undefined" ? browser : chrome;
+  const Advanced = globalThis.CraftExportAdvanced || null;
   document.documentElement.setAttribute(INSTANCE_ATTR, INSTANCE_ID);
 
   function isActiveInstance() {
@@ -154,11 +155,12 @@
     } catch { /* detached nodes do not have computed style */ }
   }
 
-  async function richSnapshot(message) {
+  async function richSnapshot(message, options = null) {
     const root = document.createElement("div");
     root.className="craft-export-document";
     const media=[]; const warnings=[];
-    for(const source of responseNodes(message)) {
+    const inputs = Advanced ? Advanced.sourcesFor(message, options, responseNodes) : responseNodes(message);
+    for(const source of inputs) {
       const clone=source.cloneNode(true);
       const originals=[source,...source.querySelectorAll("*")];
       const copies=[clone,...clone.querySelectorAll("*")];
@@ -409,11 +411,13 @@
     return widths;
   }
 
+  let activeTableWidthTwips = 9072;
+
   function tableXml(table) {
     const rows=tableRows(table);
     if (!rows.length) return paragraphXml(table);
     const n=tableColumnCount(rows);
-    const widths=tableColumnWidths(rows,n);
+    const widths=tableColumnWidths(rows,n,activeTableWidthTwips);
     const fontSize=n>=9?14:n>=7?15:n>=5?17:19;
     const margin=n>=7?55:85;
     const edges=(side,width)=>'<w:'+side+' w:w="'+width+'" w:type="dxa"/>';
@@ -421,7 +425,7 @@
     const border=(side,color,size=4)=>'<w:'+side+' w:val="single" w:sz="'+size+'" w:color="'+color+'"/>';
     const borderXml='<w:tblBorders>'+["top","left","bottom","right"].map(x=>border(x,"CBD5DF")).join("")+border("insideH","DFE4E9",3)+border("insideV","DFE4E9",3)+'</w:tblBorders>';
     // OOXML CT_TblPr child order: width, indent, borders, layout, cell margins.
-    const tblPr='<w:tblW w:w="9072" w:type="dxa"/><w:tblInd w:w="0" w:type="dxa"/>'+borderXml+
+    const tblPr='<w:tblW w:w="'+activeTableWidthTwips+'" w:type="dxa"/><w:tblInd w:w="0" w:type="dxa"/>'+borderXml+
       '<w:tblLayout w:type="fixed"/><w:tblCellMar>'+edges("top",65)+edges("bottom",65)+edges("left",margin)+edges("right",margin)+'</w:tblCellMar>';
     const body=rows.map((row,rowIndex)=>{
       const isHeaderRow=Boolean(row.closest("thead"))||(rowIndex===0 && rows.length>1);
@@ -635,12 +639,16 @@
     return concatBytes([...localParts, central, end]);
   }
 
-  async function buildDocxBlob(message) {
-    const {root: clean, media, warnings} = await richSnapshot(message);
+  async function buildDocxBlob(message, options = {}, sharedSnapshot = null) {
+    const {root: clean, media, warnings} = sharedSnapshot || await richSnapshot(message,options);
+    const title = titleFromMessage(message);
+    const model = Advanced?.describeSnapshot({root:clean,media,warnings},title,options);
+    const layout = model ? Advanced.chooseLayout(model,options) : null;
+    activeTableWidthTwips = layout?.pageWidthTwips || 9072;
     activeDocMedia = new Map(media.map(item => [item.id,item]));
     activeDocLinks = new Map();
-    const title = titleFromMessage(message);
     const body = blockXml(clean);
+    activeTableWidthTwips = 9072;
     const hyperlinks = Array.from(activeDocLinks.entries());
     activeDocMedia = new Map();
     activeDocLinks = new Map();
@@ -652,12 +660,15 @@
     ${body}
     <w:sectPr>
       <w:footerReference w:type="default" r:id="rIdFooter"/>
-      <w:pgSz w:w="11906" w:h="16838"/>
+      <w:pgSz w:w="${layout?.pageWidth || 11906}" w:h="${layout?.pageHeight || 16838}"${layout?.orientation === "landscape" ? ' w:orient="landscape"' : ''}/>
       <w:pgMar w:top="1417" w:right="1417" w:bottom="1276" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/>
     </w:sectPr>
   </w:body>
 </w:document>`;
 
+    const templateColor = options.template === "analysis" ? "245779" :
+      options.template === "presentation" ? "276B67" :
+      options.template === "contract" ? "263445" : "203854";
     const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
@@ -668,17 +679,17 @@
   <w:style w:type="paragraph" w:styleId="Heading1">
     <w:name w:val="heading 1"/><w:basedOn w:val="Normal"/>
     <w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="280" w:after="125"/><w:jc w:val="left"/></w:pPr>
-    <w:rPr><w:b/><w:color w:val="203854"/><w:sz w:val="32"/><w:lang w:val="cs-CZ"/></w:rPr>
+    <w:rPr><w:b/><w:color w:val="${templateColor}"/><w:sz w:val="32"/><w:lang w:val="cs-CZ"/></w:rPr>
   </w:style>
   <w:style w:type="paragraph" w:styleId="Heading2">
     <w:name w:val="heading 2"/><w:basedOn w:val="Normal"/>
     <w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="230" w:after="110"/><w:jc w:val="left"/></w:pPr>
-    <w:rPr><w:b/><w:color w:val="203854"/><w:sz w:val="27"/><w:lang w:val="cs-CZ"/></w:rPr>
+    <w:rPr><w:b/><w:color w:val="${templateColor}"/><w:sz w:val="27"/><w:lang w:val="cs-CZ"/></w:rPr>
   </w:style>
   <w:style w:type="paragraph" w:styleId="Heading3">
     <w:name w:val="heading 3"/><w:basedOn w:val="Normal"/>
     <w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="180" w:after="95"/><w:jc w:val="left"/></w:pPr>
-    <w:rPr><w:b/><w:color w:val="203854"/><w:sz w:val="23"/><w:lang w:val="cs-CZ"/></w:rPr>
+    <w:rPr><w:b/><w:color w:val="${templateColor}"/><w:sz w:val="23"/><w:lang w:val="cs-CZ"/></w:rPr>
   </w:style>
 </w:styles>`;
     const entries = [
@@ -773,7 +784,7 @@
     const bytes = zipStore(entries);
     return {
       blob: new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }),
-      title, warnings
+      title, warnings, model, layout
     };
   }
 
@@ -924,10 +935,15 @@
     }
   }
 
-  async function openPdfPrintView(message) {
-    const {root: clean, warnings} = await richSnapshot(message);
+  async function openPdfPrintView(message, options = {}, sharedSnapshot = null, previewOnly = false) {
+    const snapshot = sharedSnapshot || await richSnapshot(message,options);
+    const {warnings} = snapshot;
+    const clean = snapshot.root.cloneNode(true);
     normalizePrintLayout(clean);
-    if(warnings.length){
+    const title = titleFromMessage(message);
+    const model = Advanced?.describeSnapshot(snapshot,title,options);
+    const layout = model ? Advanced.chooseLayout(model,options) : null;
+    if(warnings.length && !previewOnly){
       console.warn("[Craft Export] PDF image warnings",warnings);
       alert("Upozornění: některé obrázky nebo grafy nelze převést úplně. Podrobnosti jsou v konzoli.");
     }
@@ -956,7 +972,7 @@
         }
       }
     }
-    const title = titleFromMessage(message);
+
 
     const style = `
       :root { color-scheme: light; }
@@ -1055,7 +1071,10 @@
       }
 `;
 
-    const html = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>${escapeXml(title)}</title><style>${style}</style></head><body><main>${clean.innerHTML}</main></body></html>`;
+    const enhancedCss = style + "\n" + (Advanced?.themeCss(model,options,layout) || "");
+    const html = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>${escapeXml(title)}</title><style>${enhancedCss}</style></head><body><main>${clean.innerHTML}</main></body></html>`;
+
+    if (previewOnly) return {title, html, warnings, model, layout};
 
     sendPdfToNativeBridge(title, html)
       .then((response) => {
@@ -1071,6 +1090,85 @@
         console.warn("[Craft Export] PdfCraft bridge failed; using browser print", error);
         printFallback(title, html);
       });
+  }
+
+  async function prepareAdvancedExport(message, options) {
+    if(!Advanced) throw new Error("Pokročilý exportní modul není načten.");
+    const settings = Advanced.normalizeOptions(options);
+    const snapshot = await richSnapshot(message, settings);
+    const title = titleFromMessage(message);
+    const model = Advanced.describeSnapshot(snapshot,title,settings);
+    const layout = Advanced.chooseLayout(model,settings);
+    const check = Advanced.preflight(model,layout);
+    const pdf = await openPdfPrintView(message,settings,snapshot,true);
+    return {snapshot,model,layout,check,html:pdf.html,title,message};
+  }
+
+  async function executeAdvancedExport(data, options) {
+    const settings = Advanced.normalizeOptions(options);
+    if(!data.check?.pass) throw new Error("Předtisková kontrola zamítla neúplný dokument.");
+    const results=[];
+    if(settings.format === "word" || settings.format === "both") {
+      const docx=await buildDocxBlob(data.message,settings,data.snapshot);
+      const response=await sendWordToNativeBridge(data.title,docx.blob)
+        .catch(error=>({ok:false,error:String(error)}));
+      if(response?.ok && response?.openedInWordCraft) {
+        results.push("DOCX otevřen ve WordCraftu");
+      } else {
+        downloadBlob(docx.blob,data.title+".docx");
+        results.push("DOCX stažen prohlížečem");
+      }
+    }
+    if(settings.format === "pdf" || settings.format === "both") {
+      const response=await sendPdfToNativeBridge(data.title,data.html)
+        .catch(error=>({ok:false,error:String(error)}));
+      if(response?.ok && response?.openedInPdfCraft) {
+        results.push("PDF otevřen v PdfCraftu");
+      } else {
+        printFallback(data.title,data.html);
+        results.push("PDF předáno tiskovému dialogu");
+      }
+    }
+    if(settings.includeArchive) {
+      const archived=await Advanced.archive(data.snapshot,data.model,settings);
+      const entries=[
+        {name:"manifest.json",data:JSON.stringify(archived.manifest,null,2)},
+        {name:"document.html",data:archived.html}
+      ];
+      downloadBlob(new Blob([zipStore(entries)],{type:"application/zip"}),data.title+"-ART-archiv.zip");
+      results.push("Kontrolní archiv HTML + JSON");
+    }
+    return results;
+  }
+
+  async function runQuickExport(message, kind) {
+    const defaults = Advanced?.normalizeOptions(await Advanced.loadOptions()) || {};
+    return runAdvancedExport(message, {
+      ...defaults, format: kind, scope: "final",
+      selectedIds: [], includeArchive: false
+    });
+  }
+
+  async function runAdvancedExport(message, options = {}) {
+    const settings=Advanced?.normalizeOptions(options) || options;
+    const data=await prepareAdvancedExport(message,settings);
+    if(!data.check.pass) {
+      const issues=data.check.issues.filter(item=>item.level==="error");
+      throw new Error(issues.map(item=>item.message).join("; "));
+    }
+    if(data.check.warnings) {
+      console.warn("[Craft Export] Preflight warnings",data.check.issues.filter(item=>item.level==="warning"));
+      alert("Upozornění: některé grafy nebo obrázky nemusí být převedeny úplně. Podrobnosti jsou v konzoli.");
+    }
+    return await executeAdvancedExport(data,settings);
+  }
+
+  function showAdvancedPanel(message) {
+    if(!Advanced) throw new Error("Pokročilý export není dostupný.");
+    return Advanced.createPanel({
+      prepare: options=>prepareAdvancedExport(message,options),
+      export: executeAdvancedExport
+    });
   }
 
   function icon(kind) {
@@ -1089,7 +1187,9 @@
     button.setAttribute("data-craft-kind", kind);
     button.removeAttribute("title");
     button.setAttribute("data-craft-tooltip", tooltip);
-    button.innerHTML = `${icon(kind)}<span class="craft-export-label">${escapeXml(label)}</span>`;
+    if(kind === "both" || kind === "options") {
+      button.textContent = kind === "both" ? "DOCX + PDF" : "⚙";
+    } else button.innerHTML = `${icon(kind)}<span class="craft-export-label">${escapeXml(label)}</span>`;
     actionHandlers.set(button, onClick);
     return button;
   }
@@ -1327,7 +1427,7 @@
 
     const wordButton = makeButton("word", labels.word, labels.wordTooltip, () => {
       try {
-        void openWordCraftOrDownload(message).catch(error => {
+        void runQuickExport(message,"word").catch(error => {
           console.error("[Craft Export] DOCX export failed",error);
           alert("DOCX export failed: " + String(error?.message||error));
         });
@@ -1339,7 +1439,7 @@
 
     const pdfButton = makeButton("pdf", labels.pdf, labels.pdfTooltip, () => {
       try {
-        void openPdfPrintView(message).catch(error => {
+        void runQuickExport(message,"pdf").catch(error => {
           console.error("[Craft Export] PDF export failed",error);
           alert("PDF export failed: " + String(error?.message||error));
         });
@@ -1349,7 +1449,17 @@
       }
     });
 
-    actions.append(wordDivider, wordButton, pdfDivider, pdfButton);
+    const bothButton=makeButton("both","DOCX + PDF",
+      "Vytvořit oba dokumenty ze stejného obsahu.",()=> {
+        void runQuickExport(message,"both")
+          .catch(error=>alert("Export obou formátů: "+String(error?.message||error)));
+      });
+    const optionsButton=makeButton("options","Nastavení exportu",
+      "Šablona, režim, rozsah, náhled a kontrola sazby.",()=> {
+        try{ showAdvancedPanel(message); }
+        catch(error){ alert("Nastavení exportu: "+String(error?.message||error)); }
+      });
+    actions.append(wordDivider, wordButton, pdfDivider, pdfButton, bothButton, optionsButton);
 
     const adobe = findAdobePdfAction(message);
     if (adobe?.parentElement && nativeRow.contains(adobe.parentElement) && safeInsertAfter(adobe.parentElement, actions)) {
