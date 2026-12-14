@@ -1,0 +1,95 @@
+<!doctype html><html lang="cs"><head><meta charset="utf-8">
+<title>ART Šablony – Seed of Life and Settings Outline visual QA</title>
+<link rel="stylesheet" href="../src/content.css">
+<style>
+body{background:#edf1f6;color:#242b33;font:14px/1.5 -apple-system,Arial,sans-serif;padding:28px;}
+article{max-width:930px;margin:auto;background:#fff;border-radius:12px;padding:20px;}
+h2{font-size:15px;margin:12px 0;}
+.qa-toolbar{padding:10px 14px;border:1px solid #d5dfe8;background:#fff;border-radius:10px;display:inline-flex;gap:14px;align-items:center}
+.qa-toolbar.dark{background:#1b2233;color:#f6f7fb;border-color:#485066}
+.qa-toolbar button{min-width:32px;}
+.qa-two{display:flex;gap:20px;align-items:center;flex-wrap:wrap;}
+.qa-zoom{display:flex;gap:20px;align-items:center;margin-top:16px;}
+.qa-zoom svg{width:96px!important;height:96px!important;filter:none;}
+.qa-zoom.dark{background:#1b2233;color:white;padding:10px;border-radius:9px;}
+.qa-section{margin:18px auto;max-width:930px;}
+pre#result{font:11px monospace;white-space:pre-wrap;color:#455260;max-width:930px;margin:0 auto;}
+</style>
+<script>
+window.chrome={
+ i18n:{getMessage:k=>k},
+ storage:{local:{get:()=>Promise.resolve({}),set:()=>Promise.resolve()}},
+ runtime:{id:"brand-qa",
+ getURL:()=> "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==",
+ sendMessage:(_,cb)=>cb({ok:true})}
+};
+window.__qaErrors=[];addEventListener("error",event=>window.__qaErrors.push(event.message));
+</script></head><body>
+<article data-talvt-turn-state="complete">
+ <div data-message-id="final" data-markdown-text-style="assistant-message">
+ <h1>ART Šablony – kontrola ikon</h1>
+ <p>Tlačítka se zobrazením barevného Seed of Life a obrysového nastavení.</p>
+ </div>
+ <div class="turn-action-controls"><button>Copy</button></div>
+</article>
+<section class="qa-section">
+ <h2>Světle zbarvené rozhraní</h2><div id="light"></div>
+ <h2>Tmavé rozhraní</h2><div id="dark"></div>
+ <h2>Zvětšení pro kontrolu křivek</h2><div class="qa-zoom" id="large"></div>
+</section>
+<pre id="result">PENDING</pre>
+<script src="../src/advanced.js"></script><script src="../src/content.js"></script>
+<script>
+setTimeout(()=>{
+ try {
+  const buttons=document.querySelector(".craft-export-actions");
+  if(!buttons)throw new Error("Export toolbar missing");
+  const templates=buttons.querySelector('[data-craft-kind="templates"]');
+  const settings=buttons.querySelector('[data-craft-kind="settings"]');
+  if(!templates||!settings)throw new Error("Seed/gear buttons missing");
+  const seed=templates.querySelector("svg");
+  const gear=settings.querySelector("svg");
+  const colored=Array.from(seed.querySelectorAll("circle[data-art]"));
+  if(colored.length!==7)throw new Error("Expected 7 ART circles, got "+colored.length);
+  const palette=colored.map(c=>c.getAttribute("fill"));
+  const circles=["#F2A5B5","#F3CBAB","#F6EEA2","#B3EFAE","#A7D5F4","#BCB6F0","#D5B0EB"];
+  if(JSON.stringify(palette)!==JSON.stringify(circles))throw new Error("Palette mismatch");
+  if(!gear.querySelector("path")||!gear.querySelector("circle"))throw new Error("Gear shape invalid");
+  if(gear.querySelector("[fill]:not([fill='none'])"))throw new Error("Gear has filled shape");
+  const drawExample=(target,darkTheme)=>{
+    const area=document.createElement("div");
+    area.className="qa-toolbar"+(darkTheme?" dark":"");
+    const art=seed.cloneNode(true);art.classList.add("qa-demo-seed");
+    const caption=document.createElement("strong");caption.textContent="ART Šablony";
+    const wheel=gear.cloneNode(true);wheel.classList.add("qa-demo-gear");
+    area.append(art,caption,wheel);
+    document.querySelector(target).appendChild(area);
+    return area;
+  };
+  drawExample("#light",false);
+  const dark=drawExample("#dark",true);
+  const large=document.querySelector("#large");
+  for(const name of ["templates","settings"]){
+   const el=buttons.querySelector('[data-craft-kind="'+name+'"] svg').cloneNode(true);
+   const item=document.createElement("div");item.append(el);
+   large.append(item);
+  }
+  const result={
+   selectedTemplateLabel:templates.textContent.trim(),
+   settingsAriaLabel:settings.getAttribute("aria-label"),
+   seedCount:colored.length,
+   orderedColors:palette,
+   seedStroke:getComputedStyle(seed).stroke,
+   gearStroke:getComputedStyle(gear).stroke,
+   gearFill:getComputedStyle(gear).fill,
+   gearShapes:gear.querySelectorAll("path,circle").length,
+   darkOutlineStroke:getComputedStyle(dark.querySelector(".qa-demo-gear")).stroke,
+   darkSeedFill:dark.querySelector(".qa-demo-seed [data-art='Kids']").getAttribute("fill"),
+   gearPathPoints:(gear.querySelector("path").getAttribute("d").match(/L /g)||[]).length,
+   accessible:seed.getAttribute("aria-hidden")==="true" && gear.getAttribute("aria-hidden")==="true",
+   error:window.__qaErrors.join(" | ")
+  };
+  document.querySelector("#result").textContent="ICON_QA="+JSON.stringify(result);
+ }catch(error){document.querySelector("#result").textContent="ICON_ERROR="+String(error.stack||error);}
+},550);
+</script></body></html>

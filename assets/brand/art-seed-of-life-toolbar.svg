@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img" aria-labelledby="title">
+  <title id="title">ART Seed of Life – sedm barevných kruhů</title>
+  <!-- ART CI: original seven-circle geometry, colors 300/700 from ART Manual 10.12.2026. -->
+  <circle data-art="Docs" cx="12.0000" cy="6.1600" r="5.8400" fill="#F2A5B5" fill-opacity="0.22"/>
+  <circle data-art="Taxes" cx="17.0576" cy="9.0800" r="5.8400" fill="#F3CBAB" fill-opacity="0.22"/>
+  <circle data-art="Units" cx="17.0576" cy="14.9200" r="5.8400" fill="#F6EEA2" fill-opacity="0.22"/>
+  <circle data-art="Sports" cx="12.0000" cy="17.8400" r="5.8400" fill="#B3EFAE" fill-opacity="0.22"/>
+  <circle data-art="Books" cx="6.9424" cy="14.9200" r="5.8400" fill="#A7D5F4" fill-opacity="0.22"/>
+  <circle data-art="Pics" cx="6.9424" cy="9.0800" r="5.8400" fill="#BCB6F0" fill-opacity="0.22"/>
+  <circle data-art="Kids" cx="12.0000" cy="12.0000" r="5.8400" fill="#D5B0EB" fill-opacity="0.22"/>
+  <circle cx="12.0000" cy="6.1600" r="5.8400" fill="none" stroke="#523438" stroke-opacity="0.50" stroke-width="1.85"/>
+  <circle cx="12.0000" cy="6.1600" r="5.8400" fill="none" stroke="#F2A5B5" stroke-width="1.18"/>
+  <circle cx="17.0576" cy="9.0800" r="5.8400" fill="none" stroke="#59463A" stroke-opacity="0.50" stroke-width="1.85"/>
+  <circle cx="17.0576" cy="9.0800" r="5.8400" fill="none" stroke="#F3CBAB" stroke-width="1.18"/>
+  <circle cx="17.0576" cy="14.9200" r="5.8400" fill="none" stroke="#5E593F" stroke-opacity="0.50" stroke-width="1.85"/>
+  <circle cx="17.0576" cy="14.9200" r="5.8400" fill="none" stroke="#F6EEA2" stroke-width="1.18"/>
+  <circle cx="12.0000" cy="17.8400" r="5.8400" fill="none" stroke="#3C5944" stroke-opacity="0.50" stroke-width="1.85"/>
+  <circle cx="12.0000" cy="17.8400" r="5.8400" fill="none" stroke="#B3EFAE" stroke-width="1.18"/>
+  <circle cx="6.9424" cy="14.9200" r="5.8400" fill="none" stroke="#3C5062" stroke-opacity="0.50" stroke-width="1.85"/>
+  <circle cx="6.9424" cy="14.9200" r="5.8400" fill="none" stroke="#A7D5F4" stroke-width="1.18"/>
+  <circle cx="6.9424" cy="9.0800" r="5.8400" fill="none" stroke="#3F4057" stroke-opacity="0.50" stroke-width="1.85"/>
+  <circle cx="6.9424" cy="9.0800" r="5.8400" fill="none" stroke="#BCB6F0" stroke-width="1.18"/>
+  <circle cx="12.0000" cy="12.0000" r="5.8400" fill="none" stroke="#7A6F9C" stroke-opacity="0.50" stroke-width="1.85"/>
+  <circle cx="12.0000" cy="12.0000" r="5.8400" fill="none" stroke="#D5B0EB" stroke-width="1.18"/>
+</svg>
