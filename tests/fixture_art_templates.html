@@ -1,0 +1,92 @@
+<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>ART Šablony 0.5.0 end-to-end</title>
+<style>article{width:1200px}.turn-action-controls{display:flex;gap:8px}</style>
+<script>
+window.chrome={
+ i18n:{getMessage:k=>k},
+ storage:{local:{get:()=>Promise.resolve({}),set:()=>Promise.resolve()}},
+ runtime:{
+  id:"qa-art",
+  getURL:()=>"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==",
+  sendMessage:(payload,cb)=>{
+    window.sent=window.sent||[];window.sent.push(payload);
+    switch(payload.type){
+      case "craft-preview-pdf":cb({ok:true,pageCount:2,textRecall:0.98,blankPages:[],
+        thumbnails:[{index:1,width:842,height:595,jpeg:"/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAALCAAQABABAREA/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAVEAEBAAAAAAAAAAAAAAAAAAAABv/aAAwDAQACEAMQAAABvA//xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAEFAh//xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/AR//xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAECAQE/AR//xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAY/Ah//xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAE/Ih//2Q=="}]});break;
+      case "craft-export-word":window.docx=payload.base64;cb({ok:true,openedInWordCraft:true,validation:{wordcraft:"Pass",textRecall:1}});break;
+      case "craft-export-pdf":window.pdf=payload.html;cb({ok:true,openedInPdfCraft:true,validation:{pages:2,textRecall:1}});break;
+      case "craft-save-archive":window.archive=payload.base64;cb({ok:true,path:"/tmp/ART-archiv.zip"});break;
+      case "craft-history-list":cb({ok:true,entries:[
+        {id:"new",title:"ART test",kind:"docx",version:2,createdAt:"2026-12-14"},
+        {id:"old",title:"ART test",kind:"docx",version:1,createdAt:"2026-12-13"}
+      ]});break;
+      case "craft-history-compare":cb({ok:true,changed:true,addedCount:1,removedCount:1,added:["Nový text"],removed:["Starý text"]});break;
+      default:cb({ok:true});
+    }
+  }
+ }
+};
+</script></head><body>
+<article data-talvt-turn-state="complete">
+ <div data-message-id="old" data-markdown-text-style="assistant-message"><p>STAVOVÉ HLÁŠENÍ NENÍ DOKUMENT</p></div>
+ <div data-message-id="final" data-markdown-text-style="assistant-message">
+  <h1>Analýza ART Units</h1>
+  <p>Kontaktní adresa: kontakt@example.cz. Telefon +420 777 123 456.</p>
+  <h2>Předmět</h2><p>Částka 100 000 Kč a podklad odkazovaný níže.</p>
+  <h2>Finanční tabulka</h2>
+  <table><thead><tr><th>Položka</th><th>Popis</th><th>Počet</th><th>Jednotka</th><th>Cena</th><th>DPH</th><th>Celkem</th><th>Poznámka</th></tr></thead>
+  <tbody><tr><td>Oprava</td><td>Oprava společných prostor</td><td>1</td><td>ks</td><td>10 000 Kč</td><td>21 %</td><td>12 100 Kč</td><td>Prověřeno</td></tr></tbody></table>
+  <p><a href="https://example.org/podklad">Zdrojový dokument</a></p>
+  <svg width="230" height="100" viewBox="0 0 230 100" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="12" width="70" height="75" fill="#204b7d"/><rect x="110" y="35" width="70" height="50" fill="#489d7a"/></svg>
+ </div>
+ <div class="turn-action-controls"><button>Copy</button></div>
+</article>
+<pre id="result">PENDING</pre>
+<textarea id="docxBytes"></textarea><textarea id="archiveBytes"></textarea><textarea id="pdfBytes"></textarea>
+<script src="../src/advanced.js"></script><script src="../src/content.js"></script>
+<script>
+async function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
+(async()=>{
+ try{
+  await sleep(400);
+  const btn=document.querySelector('[data-craft-kind="templates"]');
+  if(!btn)throw new Error("ART Šablony button missing");
+  if(btn.textContent!=="ART Šablony")throw new Error("Wrong label: "+btn.textContent);
+  btn.click();
+  const panel=document.querySelector(".craft-advanced-modal");
+  if(!panel)throw new Error("ART template panel missing");
+  await sleep(250);
+  panel.querySelector('[data-option="template"]').value="art-units";
+  panel.querySelector('[data-option="template"]').dispatchEvent(new Event("change",{bubbles:true}));
+  panel.querySelector('[data-option="customColor"]').value="#123456";
+  panel.querySelector('[data-option="redaction"]').value="contacts";
+  panel.querySelector('[data-option="format"]').value="both";
+  panel.querySelector('[data-option="orientation"]').value="auto";
+  panel.querySelector(".craft-advanced-archive input").checked=true;
+  const checks=panel.querySelectorAll(".craft-advanced-archive input");
+  checks[1].checked=true;checks[2].checked=true;
+  panel.querySelector(".craft-advanced-secondary").click();
+  await sleep(2300);
+  const actualPdf=!!panel.querySelector(".craft-real-page-gallery img");
+  const checkExists=!!panel.querySelector(".craft-advanced-checks");
+  panel.querySelector(".craft-advanced-primary").click();
+  await sleep(18000);
+  const nativeMessages=(window.sent||[]).map(x=>x.type);
+  const result={
+   label:btn.textContent,panel:true,actualPdf,checks:checkExists,
+   nativeMessages,
+   templateArchived:!!window.archive,
+   safe:!(window.pdf||"").includes("kontakt@example.cz"),
+   heading:(window.pdf||"").includes("Analýza ART Units"),
+   toc:(window.pdf||"").includes("Obsah"),
+   sources:(window.pdf||"").includes("Zdroje a odkazy"),
+   orientation:(window.pdf||"").includes("A4 landscape"),
+   color:(window.pdf||"").includes("#123456"),
+   error:panel.querySelector(".craft-msg-error")?.textContent||""
+  };
+  document.getElementById("pdfBytes").textContent=btoa(unescape(encodeURIComponent(window.pdf||"")));
+  document.getElementById("docxBytes").textContent=window.docx||"";
+  document.getElementById("archiveBytes").textContent=window.archive||"";
+  document.getElementById("result").textContent="ART_RESULT="+JSON.stringify(result);
+ }catch(error){document.getElementById("result").textContent="ART_ERROR="+String(error.stack||error);}
+})();
+</script></body></html>

@@ -95,13 +95,14 @@ def docx_check(data, *, wide):
         assert len(list(document.iter(W + "drawing"))) >= len(media)
         tables = list(document.iter(W + "tbl"))
         assert len(tables) >= (2 if wide else 1), "Table lost"
+        expected_width = 14003 if wide else 9072
         for table in tables:
             grid = table.find(W + "tblGrid")
             widths = [int(col.attrib[W + "w"]) for col in grid.findall(W + "gridCol")]
-            assert sum(widths) == 9072, "DOCX table exceeds 160 mm width"
+            assert sum(widths) == expected_width, "DOCX table exceeds printable width"
             assert all(w > 0 for w in widths), "Invalid column"
             layout = table.find(W + "tblPr").find(W + "tblW")
-            assert int(layout.attrib[W + "w"]) == 9072, "DOCX width does not fit A4"
+            assert int(layout.attrib[W + "w"]) == expected_width, "DOCX width does not fit A4 orientation"
         result = {
             "docx_bytes": len(data), "media": len(media),
             "tables": len(tables), "characters": len(text),
@@ -157,7 +158,7 @@ def main():
 
             if label == "wide":
                 printable = base64.b64decode(captured.get("pdfpayload"), validate=True).decode("utf-8")
-                assert "@page" in printable and "A4 portrait" in printable
+                assert "@page" in printable and "A4 landscape" in printable
                 assert "data:image/png;base64" in printable
                 assert "https://example.org/diagram" in printable
                 assert "Obrázek 2" in printable

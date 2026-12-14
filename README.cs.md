@@ -6,7 +6,7 @@ Projekt vytvořil a spravuje **[robertdominik618](https://github.com/robertdomin
 
 > Jde o komunitní projekt. Není oficiálně přidružený k OpenAI, Adobe, ArtCraft, WordCraft ani PdfCraft a tyto společnosti jej neschválily ani nesponzorují.
 
-## ART Craft Export 0.4.0 – nové funkce
+## ART Craft Export 0.4.0 – předchozí fáze
 
 Vedle původních rychlých tlačítek WordCraft a PdfCraft jsou k dispozici i
 **DOCX + PDF** jedním kliknutím a **nastavení exportu** s výběrem šablony,
@@ -19,6 +19,17 @@ odpověď bez automatické archivace dalších zpráv.
 
 Kompletní popis, omezení a přehled testů:
 [ART Craft Export 0.4.0](docs/ART_CRAFT_EXPORT_040.md).
+
+## ART Šablony — vydání 0.5.0
+
+Vedle rychlých tlačítek WordCraft a PdfCraft je nové tlačítko
+**ART Šablony** (nahrazuje původní DOCX + PDF).
+Otevírá panel šablon, ochrany údajů, výběru rozsahu, náhledu skutečných
+stran PDF a volitelné lokální archivace. Výchozí volbou panelu jsou
+oba soubory DOCX a PDF. Je dostupné verzování i explicitní ukládání
+do iCloud Drive.
+
+Podrobnosti: [ART Craft Export 0.5.0](docs/ART_CRAFT_EXPORT_050.md).
 
 ## Co jednotlivá tlačítka dělají
 

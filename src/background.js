@@ -21,21 +21,41 @@ function sendToNative(payload) {
 const api = typeof browser !== "undefined" ? browser : chrome;
 const runtimeApi = api.runtime;
 
+const SUPPORTED_ACTIONS = Object.freeze({
+  "craft-export-pdf": "pdfcraft.open",
+  "craft-export-word": "wordcraft.open",
+  "craft-preview-pdf": "art.pdf.preview",
+  "craft-capabilities": "art.capabilities",
+  "craft-history-list": "art.history.list",
+  "craft-history-compare": "art.history.compare",
+  "craft-save-archive": "art.archive.save"
+});
+
 runtimeApi.onMessage.addListener((message, _sender, sendResponse) => {
-  if (!message || !["craft-export-pdf", "craft-export-word"].includes(message.type)) return undefined;
-
-  const payload = message.type === "craft-export-word"
-    ? { action: "wordcraft.open", title: message.title, base64: message.base64 }
-    : { action: "pdfcraft.open", title: message.title, html: message.html };
-
-  const task = sendToNative(payload)
-    .then((result) => ({ ok: true, ...result }))
-    .catch((error) => ({ ok: false, error: String(error?.message || error) }));
-
-  if (typeof browser !== "undefined") {
-    return task;
+  if (!message || typeof message !== "object" || !Object.hasOwn(SUPPORTED_ACTIONS,message.type)) {
+    return undefined;
   }
+  const action = SUPPORTED_ACTIONS[message.type];
+  const payload = {
+    action,
+    title: message.title,
+    base64: message.base64,
+    html: message.html,
+    destination: message.destination,
+    sourceText: message.sourceText,
+    options: message.options,
+    limit: message.limit,
+    older: message.older,
+    newer: message.newer
+  };
+  const task = sendToNative(payload)
+    .then((result) => {
+      if (!result?.ok) return {ok:false,error:String(result?.error || "Nativní převod selhal")};
+      return result;
+    })
+    .catch((error) => ({ok:false,error:String(error?.message || error)}));
 
+  if (typeof browser !== "undefined") return task;
   task.then(sendResponse);
   return true;
 });
