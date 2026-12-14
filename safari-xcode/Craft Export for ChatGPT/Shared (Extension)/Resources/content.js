@@ -844,10 +844,18 @@
       el.style.removeProperty("width");
       el.style.removeProperty("min-width");
       el.style.removeProperty("max-width");
+      el.style.removeProperty("height");
+      el.style.removeProperty("min-height");
+      el.style.removeProperty("max-height");
       if (el.matches("table,thead,tbody,tfoot,tr,th,td")) {
         el.style.removeProperty("white-space");
         el.removeAttribute("width");
       }
+    }
+    for (const child of root.querySelectorAll("table th *, table td *")) {
+      child.style.removeProperty("white-space");
+      child.style.removeProperty("min-width");
+      child.style.removeProperty("max-width");
     }
     for (const child of root.children) {
       child.style.setProperty("width","100%");
@@ -932,6 +940,9 @@
       pre { padding: 9pt; white-space: pre-wrap !important; overflow-wrap: anywhere !important;
         background: #f3f5f7; border-radius: 2mm; font-size: 8.5pt; }
       code { font-family: Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+      .craft-export-document :is(article,main,section,div,p,table,thead,tbody,tfoot,tr,th,td,figure) {
+        height: auto !important; min-height: 0 !important; max-height: none !important;
+      }
       table, .craft-export-document table {
         display: table !important;
         width: 100% !important;
@@ -961,6 +972,10 @@
         word-wrap: break-word !important;
         word-break: normal !important;
         hyphens: auto !important;
+      }
+      .craft-export-document table th *, .craft-export-document table td * {
+        white-space: normal !important; overflow-wrap: anywhere !important;
+        word-break: normal !important; min-width: 0 !important; max-width: 100% !important;
       }
       table th { background: #e8eef4 !important; font-weight: 700 !important; color: #203854 !important; }
       table td.craft-number-cell { text-align: right !important; }
