@@ -7,6 +7,7 @@
 - PDF print layout forces every table inside the A4 printable area, wraps long text and uses compact typography for wider tables.
 - Preserve Czech nonbreaking spaces and fix one-letter prepositions, dates, currency and common units.
 - Add an eight-column, multi-page regression fixture with long Czech contract text, merged cells and an SVG chart.
+- Prevent PDF overflow and overlapping graphics by removing web-only fixed widths and heights before pagination; handle wrapped text inside merged cells.
 - Retain the full-answer and embedded-media fixes from v0.3.7.
 
 
