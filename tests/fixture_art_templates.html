@@ -29,7 +29,7 @@ window.chrome={
 <article data-talvt-turn-state="complete">
  <div data-message-id="old" data-markdown-text-style="assistant-message"><p>STAVOVÉ HLÁŠENÍ NENÍ DOKUMENT</p></div>
  <div data-message-id="final" data-markdown-text-style="assistant-message">
-  <h1>Analýza ART Units</h1>
+  <h1>Analýza ART Homex</h1>
   <p>Kontaktní adresa: kontakt@example.cz. Telefon +420 777 123 456.</p>
   <h2>Předmět</h2><p>Částka 100 000 Kč a podklad odkazovaný níže.</p>
   <h2>Finanční tabulka</h2>
@@ -76,7 +76,7 @@ async function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
    nativeMessages,
    templateArchived:!!window.archive,
    safe:!(window.pdf||"").includes("kontakt@example.cz"),
-   heading:(window.pdf||"").includes("Analýza ART Units"),
+   heading:(window.pdf||"").includes("Analýza ART Homex"),
    toc:(window.pdf||"").includes("Obsah"),
    sources:(window.pdf||"").includes("Zdroje a odkazy"),
    orientation:(window.pdf||"").includes("A4 landscape"),

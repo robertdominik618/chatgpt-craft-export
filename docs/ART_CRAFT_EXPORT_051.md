@@ -29,13 +29,13 @@ skutečný vzhled konkrétního dokumentu ověřte přes **Náhled a kontrola**.
 2. Smlouva a právní dokument – články, odstavce, podpisy.
 3. Analýza a tabulky – metriky, graf a rozpočet.
 4. Prezentace a infografika – obrazové bloky.
-5. ART Kids – rodinný plán a kalendář.
-6. ART Pics – galerie fotografií a popisků.
-7. ART Books – knižní kapitoly.
-8. ART Docs – evidence dokumentů.
-9. ART Taxes – účetní sestavy.
-10. ART Units – nemovitosti a zprávy SVJ.
-11. ART Sports – statistiky a výsledky.
+5. ART Tyx – rodinný plán a kalendář.
+6. ART Pix – galerie fotografií a popisků.
+7. ART Boox – knižní kapitoly.
+8. ART Dox – evidence dokumentů.
+9. ART Tax – účetní sestavy.
+10. ART Homex – nemovitosti a zprávy SVJ.
+11. ART Jox – statistiky a výsledky.
 
 Zvýraznění zvolené miniatury se okamžitě synchronizuje s rozbalovací
 volbou „Šablona“ a s barevnou předvolbou. Barvy v miniaturách jsou

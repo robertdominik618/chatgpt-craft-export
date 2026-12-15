@@ -23,13 +23,13 @@ popisků; nejde o nové firemní logo.
 
 | Aplikace | Barva 300 | Plocha 700 |
 |---|---|---|
-| ART Docs | #F2A5B5 | #523438 |
-| ART Taxes | #F3CBAB | #59463A |
-| ART Units | #F6EEA2 | #5E593F |
-| ART Sports | #B3EFAE | #3C5944 |
-| ART Books | #A7D5F4 | #3C5062 |
-| ART Pics | #BCB6F0 | #3F4057 |
-| ART Kids | #D5B0EB | #7A6F9C |
+| ART Dox | #F2A5B5 | #523438 |
+| ART Tax | #F3CBAB | #59463A |
+| ART Homex | #F6EEA2 | #5E593F |
+| ART Jox | #B3EFAE | #3C5944 |
+| ART Boox | #A7D5F4 | #3C5062 |
+| ART Pix | #BCB6F0 | #3F4057 |
+| ART Tyx | #D5B0EB | #7A6F9C |
 
 Originální podklad má označení Návrh 1.0, proto tyto barvy
 neprohlašujeme bez dalšího za nově schválený corporate identity manuál.
