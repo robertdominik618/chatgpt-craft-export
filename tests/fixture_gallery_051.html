@@ -33,7 +33,7 @@ window.addEventListener("error",event=>window.__qaError=String(event.message));
 <body>
 <article data-talvt-turn-state="complete">
  <div data-message-id="final-1" data-markdown-text-style="assistant-message">
-  <h1>ART Units – zpráva o správě nemovitostí</h1>
+  <h1>ART Homex – zpráva o správě nemovitostí</h1>
   <p>Dokument obsahuje tabulky, čísla a odbornou zprávu.</p>
   <table><thead><tr><th>Účetnictví</th><th>Náklady</th><th>Plán</th></tr></thead>
   <tbody><tr><td>Oprava fasády</td><td>200 000 Kč</td><td>2027</td></tr></tbody></table>
@@ -58,6 +58,21 @@ setTimeout(()=>{
   if(!dialog)throw new Error("Dialog did not open");
   const cards=[...dialog.querySelectorAll(".craft-template-card")];
   if(cards.length!==11)throw new Error("Expected 11 template cards, got "+cards.length);
+  const products={
+    "art-kids":"ART Tyx", "art-pics":"ART Pix", "art-books":"ART Boox",
+    "art-docs":"ART Dox", "art-taxes":"ART Tax", "art-units":"ART Homex",
+    "art-sports":"ART Jox"
+  };
+  for (const [id,name] of Object.entries(products)) {
+    const card=cards.find(x=>x.dataset.template===id);
+    const option=dialog.querySelector(`[data-option="template"] option[value="${id}"]`);
+    const label=card?.querySelector(".craft-template-card-text strong")?.textContent;
+    if (!label?.startsWith(name+" – ") || option?.textContent!==label ||
+        !card.getAttribute("aria-label")?.includes(label) ||
+        card.querySelector(".craft-mini-eyebrow")?.textContent!==name.toUpperCase()) {
+      throw new Error("Unexpected ART template label or category for "+id);
+    }
+  }
   const settingsVisible=!dialog.querySelector(".craft-advanced-fields").hidden;
   const display=getComputedStyle(dialog.querySelector(".craft-template-gallery")).display;
   const before=cards.find(x=>x.dataset.template==="report").getAttribute("aria-pressed");

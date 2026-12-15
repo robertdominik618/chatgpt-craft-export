@@ -7,9 +7,10 @@ výběr šablony. Původní rychlá tlačítka WordCraft a PdfCraft zůstávají
 Výchozím nastavením panelu je vytvoření obou souborů z jednoho zachycení.
 
 ### Funkce
-1. Šablony zpráva, smlouva, analýza, prezentace a ART Kids, Pics, Books,
-   Docs, Taxes, Units, Sports. Barevný odstín lze volit; není deklarován jako
-   schválený firemní odstín bez platného CI manuálu.
+1. Vedle zpráv, smluv, analýz a prezentací lze vybrat šablony pro
+   ART Tyx, ART Pix, ART Boox, ART Dox, ART Tax, ART Homex a ART Jox.
+   Barevný odstín lze zvolit. Schválené firemní odstíny určuje platný
+   manuál vizuální identity.
 2. Hybridní, editovatelný a vizuální režim; stránka A4 automaticky na šířku,
    pokud má tabulka osm a více sloupců.
 3. Základní předtisková kontrola přímo v prohlížeči a skutečný render

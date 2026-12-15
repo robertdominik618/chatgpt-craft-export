@@ -23,13 +23,13 @@
     contract: "Smlouva a právní dokument",
     analysis: "Analýza a tabulky",
     presentation: "Prezentace a infografika",
-    "art-kids": "ART Kids – rodinné dokumenty",
-    "art-pics": "ART Pics – obrazové reporty",
-    "art-books": "ART Books – publikace",
-    "art-docs": "ART Docs – evidence a archiv",
-    "art-taxes": "ART Taxes – účetní zprávy",
-    "art-units": "ART Units – SVJ a nemovitosti",
-    "art-sports": "ART Sports – sportovní výstupy"
+    "art-kids": "ART Tyx – rodinné dokumenty",
+    "art-pics": "ART Pix – obrazové reporty",
+    "art-books": "ART Boox – publikace",
+    "art-docs": "ART Dox – evidence a archiv",
+    "art-taxes": "ART Tax – účetní zprávy",
+    "art-units": "ART Homex – SVJ a nemovitosti",
+    "art-sports": "ART Jox – sportovní výstupy"
   });
   // These are illustrative miniature layouts, not official/approved corporate-identity artwork.
   // They are generated locally with CSS shapes; no fonts, stock images or network calls.
@@ -43,19 +43,19 @@
     presentation: {group:"documents",kind:"presentation",tone:"#276B67",title:"Prezentace",
       hint:"Obrazové bloky, velké titulky a diagramy",category:"Prezentace"},
     "art-kids": {group:"art",kind:"kids",tone:"#D46A87",title:"Rodinný plán",
-      hint:"Kalendář, péče a rodinné přehledy",category:"ART Kids"},
+      hint:"Kalendář, péče a rodinné přehledy",category:"ART Tyx"},
     "art-pics": {group:"art",kind:"pics",tone:"#8669B2",title:"Obrazová galerie",
-      hint:"Fotografie, popisky a sady obrázků",category:"ART Pics"},
+      hint:"Fotografie, popisky a sady obrázků",category:"ART Pix"},
     "art-books": {group:"art",kind:"books",tone:"#9B7154",title:"Knižní dokument",
-      hint:"Kapitoly, obsah a publikace",category:"ART Books"},
+      hint:"Kapitoly, obsah a publikace",category:"ART Boox"},
     "art-docs": {group:"art",kind:"docs",tone:"#5884A0",title:"Evidence dokumentů",
-      hint:"Dokumentace, protokoly a archiv",category:"ART Docs"},
+      hint:"Dokumentace, protokoly a archiv",category:"ART Dox"},
     "art-taxes": {group:"art",kind:"taxes",tone:"#3B9583",title:"Účetní výkaz",
-      hint:"Položky, účetní sestavy a součty",category:"ART Taxes"},
+      hint:"Položky, účetní sestavy a součty",category:"ART Tax"},
     "art-units": {group:"art",kind:"units",tone:"#4677A3",title:"Zpráva SVJ",
-      hint:"Nemovitosti, provoz a správa jednotek",category:"ART Units"},
+      hint:"Nemovitosti, provoz a správa jednotek",category:"ART Homex"},
     "art-sports": {group:"art",kind:"sports",tone:"#D9953F",title:"Sportovní report",
-      hint:"Výkony, statistiky a výsledky",category:"ART Sports"}
+      hint:"Výkony, statistiky a výsledky",category:"ART Jox"}
   });
 
   function templateVisualInfo(key) {
